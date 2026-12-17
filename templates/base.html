@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="pt-BR" data-tema="claro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titulo %}{% endblock %} · {{ NOME_SISTEMA }}</title>
+<script>
+(function () {
+  var salvo = null;
+  try { salvo = localStorage.getItem('tema'); } catch (e) {}
+  var t = salvo || '{{ usuario.tema if usuario else "auto" }}';
+  var escuro = t === 'escuro' || (t === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.setAttribute('data-tema', escuro ? 'escuro' : 'claro');
+  document.documentElement.setAttribute('data-pref', t);
+  var ef = null;
+  try { ef = localStorage.getItem('efeitos'); } catch (e) {}
+  document.documentElement.setAttribute('data-efeitos', ef === 'on' ? 'on' : 'off');
+})();
+</script>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+{% from "_macros.html" import ic, chip %}
+<body>
+{% include "_icones.html" %}
+{% block pagina %}
+<div class="app">
+  <aside class="sidebar">
+    <a class="marca" href="{{ url_for('painel.inicio') }}">
+      <div class="marca-txt"><b>{{ NOME_SISTEMA|marca }}</b><span>{{ SUBTITULO }}</span></div>
+    </a>
+    {% set ep = request.endpoint or '' %}
+    {% set ent = request.view_args.get('ent') if request.view_args else None %}
+    <nav class="nav">
+      <a href="{{ url_for('painel.inicio') }}" class="{{ 'ativo' if ep == 'painel.inicio' }}">{{ ic('grid') }} Painel</a>
+      {% if pode('orcamentos') %}
+      <div class="nav-grupo">
+        <div class="nav-titulo">Vendas</div>
+        <a href="{{ url_for('orc.lista') }}" class="{{ 'ativo' if ep.startswith('orc.') and 'venda' not in ep }}">{{ ic('doc') }} Orçamentos</a>
+        <a href="{{ url_for('orc.vendas') }}" class="{{ 'ativo' if ep in ('orc.vendas','orc.venda') }}">{{ ic('receipt') }} Vendas</a>
+      </div>
+      {% endif %}
+      {% if pode('crm') %}
+      <div class="nav-grupo">
+        <div class="nav-titulo">CRM</div>
+        <a href="{{ url_for('crm.retornos') }}" class="{{ 'ativo' if ep == 'crm.retornos' }}">{{ ic('bell') }} Retornos{% if RETORNOS_HOJE %}<span class="nav-cont">{{ RETORNOS_HOJE }}</span>{% endif %}</a>
+        <a href="{{ url_for('crm.funil') }}" class="{{ 'ativo' if ep == 'crm.funil' }}">{{ ic('funil') }} Funil de vendas</a>
+        <a href="{{ url_for('crm.reativacao') }}" class="{{ 'ativo' if ep == 'crm.reativacao' }}">{{ ic('refresh') }} Reativação</a>
+        {% if pode('relatorios') %}<a href="{{ url_for('crm.desempenho') }}" class="{{ 'ativo' if ep == 'crm.desempenho' }}">{{ ic('trophy') }} Desempenho</a>{% endif %}
+      </div>
+      {% endif %}
+      {% if pode('produtos') or pode('cadastros') %}
+      <div class="nav-grupo">
+        <div class="nav-titulo">Cadastros</div>
+        {% if pode('produtos') %}<a href="{{ url_for('prod.lista') }}" class="{{ 'ativo' if ep.startswith('prod.') }}">{{ ic('box') }} Produtos</a>{% endif %}
+        {% if pode('cadastros') %}
+        <a href="{{ url_for('cad.lista', ent='clientes') }}" class="{{ 'ativo' if ent == 'clientes' or ep == 'crm.ficha' }}">{{ ic('users') }} Clientes</a>
+        <a href="{{ url_for('cad.lista', ent='fornecedores') }}" class="{{ 'ativo' if ent == 'fornecedores' }}">{{ ic('truck') }} Fornecedores</a>
+        <a href="{{ url_for('cad.lista', ent='vendedores') }}" class="{{ 'ativo' if ent == 'vendedores' }}">{{ ic('badge') }} Vendedores</a>
+        <a href="{{ url_for('cad.lista', ent='grupos') }}" class="{{ 'ativo' if ent == 'grupos' }}">{{ ic('folder') }} Grupos</a>
+        <a href="{{ url_for('cad.lista', ent='condicoes') }}" class="{{ 'ativo' if ent == 'condicoes' }}">{{ ic('card') }} Cond. de pagamento</a>
+        {% endif %}
+      </div>
+      {% endif %}
+      {% if pode('relatorios') or pode('comissoes') %}
+      <div class="nav-grupo">
+        <div class="nav-titulo">Relatórios</div>
+        {% if pode('relatorios') %}<a href="{{ url_for('rel.vendas') }}" class="{{ 'ativo' if ep == 'rel.vendas' }}">{{ ic('chart') }} Vendas e curva ABC</a>{% endif %}
+        {% if pode('comissoes') %}<a href="{{ url_for('rel.comissoes') }}" class="{{ 'ativo' if ep == 'rel.comissoes' }}">{{ ic('percent') }} Comissões</a>{% endif %}
+        {% if pode('relatorios') %}<a href="{{ url_for('rel.perdas') }}" class="{{ 'ativo' if ep == 'rel.perdas' }}">{{ ic('xcircle') }} Vendas perdidas</a>{% endif %}
+      </div>
+      {% endif %}
+      {% if pode('empresas') or pode('usuarios') %}
+      <div class="nav-grupo">
+        <div class="nav-titulo">Configurações</div>
+        {% if pode('empresas') %}<a href="{{ url_for('conf.empresas') }}" class="{{ 'ativo' if ep in ('conf.empresas','conf.empresa') }}">{{ ic('building') }} Empresas</a>{% endif %}
+        {% if pode('usuarios') %}
+        <a href="{{ url_for('conf.usuarios') }}" class="{{ 'ativo' if ep in ('conf.usuarios','conf.usuario') }}">{{ ic('usercog') }} Usuários</a>
+        <a href="{{ url_for('conf.sistema') }}" class="{{ 'ativo' if ep == 'conf.sistema' }}">{{ ic('gear') }} Sistema</a>
+        {% endif %}
+      </div>
+      {% endif %}
+    </nav>
+    <div class="sidebar-rodape">
+      <div class="empresas-mini">{% for e in EMPRESAS %}{{ chip(e.sigla, e.cor) }}{% endfor %}</div>
+      <div class="assinatura"><span class="mono">v{{ VERSAO }}</span></div>
+    </div>
+  </aside>
+
+  <div class="principal">
+    <header class="topo">
+      <button class="icone-btn menu-mobile" type="button" data-acao="menu" aria-label="Abrir menu">{{ ic('menu') }}</button>
+      <button class="busca-gatilho" type="button" data-acao="paleta">{{ ic('search','sm') }}<span>Buscar orçamento, produto ou cliente…</span><kbd>Ctrl K</kbd></button>
+      <div class="topo-acoes">
+        {% if pode('orcamentos') %}
+        <form method="post" action="{{ url_for('orc.novo') }}" class="no-print">
+          <input type="hidden" name="_csrf" value="{{ csrf }}">
+          <button class="btn prim" type="submit">{{ ic('plus','sm') }} Novo orçamento</button>
+        </form>
+        {% endif %}
+        <button class="icone-btn" type="button" data-acao="tema-rapido" title="Alternar modo claro/escuro" aria-label="Alternar tema">
+          <svg class="ic tema-ic-sol"><use href="#i-sun"/></svg>
+        </button>
+        <div class="usuario-menu">
+          <button class="usuario-chip" type="button" data-acao="usuario" aria-label="Menu do usuário">
+            <span class="av">{{ (usuario.nome or '?')[:1]|upper }}</span>
+            <span class="nm">{{ usuario.nome.split(' ')[0] }}<span class="pp">{{ PAPEIS.get(usuario.papel, usuario.papel) }}</span></span>
+            {{ ic('down','sm') }}
+          </button>
+          <div class="menu-pop" id="menu-usuario">
+            <div class="cab"><b>{{ usuario.nome }}</b><div class="sutil">{{ PAPEIS.get(usuario.papel, usuario.papel) }} · {{ usuario.login }}</div></div>
+            <div class="menu-rot">Aparência</div>
+            <div class="tema-opcoes">
+              <button type="button" data-tema="claro">{{ ic('sun','sm') }} Claro</button>
+              <button type="button" data-tema="escuro">{{ ic('moon','sm') }} Escuro</button>
+              <button type="button" data-tema="auto">{{ ic('monitor','sm') }} Auto</button>
+            </div>
+            <label class="alternador"><span>Efeitos visuais</span><input type="checkbox" id="efeitos"></label>
+            <a href="{{ url_for('minha_senha') }}">{{ ic('key','sm') }} Alterar minha senha</a>
+            <form method="post" action="{{ url_for('sair') }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="item" type="submit">{{ ic('logout','sm') }} Sair</button></form>
+          </div>
+        </div>
+      </div>
+    </header>
+    <main class="conteudo">
+      {% block conteudo %}{% endblock %}
+    </main>
+  </div>
+</div>
+
+<div class="sobreposicao" id="paleta" role="dialog" aria-modal="true" aria-label="Busca">
+  <div class="modal">
+    <div class="paleta-entrada">{{ ic('search') }}<input type="text" id="paleta-q" placeholder="Digite o nº do orçamento, produto, cliente ou CNPJ…" autocomplete="off"><kbd>Esc</kbd></div>
+    <div class="paleta-res" id="paleta-res"><div class="vazio" style="padding:28px"><p class="sutil">Comece a digitar para buscar em todo o sistema.</p></div></div>
+    <div class="paleta-dica"><span><kbd>↑</kbd> <kbd>↓</kbd> navegar</span><span><kbd>Enter</kbd> abrir</span></div>
+  </div>
+</div>
+{% endblock %}
+
+<div class="toasts" id="toasts">
+  {% for cat, msg in get_flashed_messages(with_categories=true) %}
+  <div class="toast {{ cat }}">{{ ic('check' if cat == 'ok' else 'alert') }}<div>{{ msg }}</div><button class="fechar" type="button" aria-label="Fechar">×</button></div>
+  {% endfor %}
+</div>
+<script>window.CSRF = "{{ csrf }}";</script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic %}
+{% block titulo %}{{ u.nome if u and u.nome else 'Novo usuário' }}{% endblock %}
+{% block conteudo %}
+<div class="migalha"><a href="{{ url_for('conf.usuarios') }}">Usuários</a> {{ ic('right','sm') }} {{ 'Editar' if u and u.id else 'Novo' }}</div>
+<div class="cabecalho"><div><h1>{{ u.nome if u and u.nome else 'Novo usuário' }}</h1></div></div>
+<form class="card card-corpo" method="post" autocomplete="off" style="max-width:760px">
+  <input type="hidden" name="_csrf" value="{{ csrf }}">
+  <div class="form-grade">
+    <div class="campo l-2"><label class="rot">Nome</label><input class="inp" name="nome" value="{{ u.nome if u else '' }}" required autofocus></div>
+    <div class="campo l-2"><label class="rot">Login</label><input class="inp" name="login" value="{{ u.login if u else '' }}" required autocapitalize="off"></div>
+    <div class="campo l-2"><label class="rot">Perfil de acesso</label><select class="inp" name="papel">{% for k, r in PAPEIS.items() %}<option value="{{ k }}" {{ 'selected' if u and u.papel == k }}>{{ r }}</option>{% endfor %}</select></div>
+    <div class="campo l-2"><label class="rot">Vendedor vinculado</label><select class="inp" name="vendedor_id"><option value="">Nenhum</option>{% for v in vendedores %}<option value="{{ v.id }}" {{ 'selected' if u and u.vendedor_id == v.id }}>{{ v.nome }}</option>{% endfor %}</select><div class="ajuda">Os orçamentos criados por este usuário já saem com esse vendedor.</div></div>
+    <div class="campo l-2"><label class="rot">{{ 'Nova senha' if u and u.id else 'Senha' }}</label><input class="inp" type="password" name="senha" autocomplete="new-password" {{ 'required' if not (u and u.id) }} minlength="8" placeholder="{{ 'Deixe em branco para manter' if u and u.id else 'Mínimo de 8 caracteres' }}"></div>
+    <div class="campo l-2" style="justify-content:flex-end"><label class="check"><input type="checkbox" name="ativo" value="1" {{ 'checked' if not u or u.ativo }}> Usuário ativo</label></div>
+  </div>
+  <div class="form-rodape"><a class="btn fantasma" href="{{ url_for('conf.usuarios') }}">Voltar</a><button class="btn prim" type="submit">Salvar</button></div>
+</form>
+{% endblock %}

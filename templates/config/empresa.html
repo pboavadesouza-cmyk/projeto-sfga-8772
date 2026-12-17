@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic, chip %}
+{% block titulo %}{{ e.razao or 'Nova empresa' }}{% endblock %}
+{% block conteudo %}
+<div class="migalha"><a href="{{ url_for('conf.empresas') }}">Empresas</a> {{ ic('right','sm') }} {{ e.sigla or 'Nova' }}</div>
+<div class="cabecalho">
+  <div><h1 style="display:flex;gap:12px;align-items:center">{{ e.razao or 'Nova empresa' }} {% if e.sigla %}{{ chip(e.sigla, e.cor) }}{% endif %}</h1>{% if e.id and not e.ativo %}<p><span class="badge b-cinza">Inativa</span></p>{% endif %}</div>
+  {% if e.id %}<div class="acoes"><form method="post" action="{{ url_for('conf.empresa_status', id=e.id) }}" {% if e.ativo %}data-confirma="Inativar esta empresa? Ela some dos orçamentos novos, mas o histórico continua guardado."{% endif %}><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn {{ 'perigo' if e.ativo }}" type="submit">{{ 'Inativar' if e.ativo else 'Reativar' }}</button></form></div>{% endif %}
+</div>
+<form class="card card-corpo" method="post" autocomplete="off">
+  <input type="hidden" name="_csrf" value="{{ csrf }}">
+  <div class="secao-titulo">Identificação</div>
+  <div class="form-grade">
+    <div class="campo l-2"><label class="rot">CNPJ</label>
+      <div class="com-botao"><input class="inp" name="cnpj" value="{{ e.cnpj }}" data-mascara="doc" required autocomplete="off" {{ 'autofocus' if not e.id }}
+        data-cnpj='{"razao": "razao", "fantasia": "fantasia", "ie": "ie", "endereco": "logradouro", "numero": "numero", "complemento": "complemento", "bairro": "bairro", "cep": "cep", "cidade": "cidade", "uf": "uf", "cod_municipio": "cod_municipio", "telefone": "telefone", "email": "email"}' data-auto="razao">
+        <button class="btn" type="button" data-buscar-cnpj>{{ ic('search','sm') }} Buscar</button></div>
+      <div class="ajuda cnpj-status">Digite o CNPJ para preencher os dados automaticamente.</div>
+    </div>
+    <div class="campo l-1"><label class="rot">Inscrição estadual</label><input class="inp" name="ie" value="{{ e.ie or '' }}" placeholder="Número ou ISENTO"></div>
+    <div class="campo l-1"><label class="rot">Sigla</label><input class="inp" name="sigla" value="{{ e.sigla }}" required maxlength="12"></div>
+    <div class="campo l-2"><label class="rot">Razão social</label><input class="inp" name="razao" value="{{ e.razao }}" required></div>
+    <div class="campo l-1"><label class="rot">Nome fantasia</label><input class="inp" name="fantasia" value="{{ e.fantasia or '' }}"></div>
+    <div class="campo l-1"><label class="rot">Cor no sistema</label><input class="inp" type="color" name="cor" value="{{ e.cor }}" style="padding:3px"></div>
+    <div class="campo l-2"><label class="rot">Telefone</label><input class="inp" name="telefone" value="{{ e.telefone or '' }}" data-mascara="tel"></div>
+    <div class="campo l-2"><label class="rot">E-mail</label><input class="inp" type="email" name="email" value="{{ e.email or '' }}"></div>
+  </div>
+
+  <div class="secao-titulo" style="margin-top:26px">Endereço</div>
+  <div class="form-grade">
+    <div class="campo l-1"><label class="rot">CEP</label><input class="inp" name="cep" value="{{ e.cep or '' }}" inputmode="numeric" data-cep='{"endereco": "logradouro", "bairro": "bairro", "cidade": "cidade", "uf": "uf", "cod_municipio": "cod_municipio"}'><div class="ajuda cep-status"></div></div>
+    <div class="campo l-2"><label class="rot">Logradouro</label><input class="inp" name="logradouro" value="{{ e.logradouro or '' }}"></div>
+    <div class="campo l-1"><label class="rot">Número</label><input class="inp" name="numero" value="{{ e.numero or '' }}"></div>
+    <div class="campo l-1"><label class="rot">Complemento</label><input class="inp" name="complemento" value="{{ e.complemento or '' }}"></div>
+    <div class="campo l-1"><label class="rot">Bairro</label><input class="inp" name="bairro" value="{{ e.bairro or '' }}"></div>
+    <div class="campo l-1"><label class="rot">Cidade</label><input class="inp" name="cidade" value="{{ e.cidade or '' }}"></div>
+    <div class="campo l-1" style="display:grid;grid-template-columns:70px 1fr;gap:8px">
+      <div><label class="rot">UF</label><input class="inp" name="uf" value="{{ e.uf or '' }}" maxlength="2"></div>
+      <div><label class="rot">Cód. IBGE</label><input class="inp" name="cod_municipio" value="{{ e.cod_municipio or '' }}" inputmode="numeric" maxlength="7"></div>
+    </div>
+  </div>
+
+  <div class="secao-titulo" style="margin-top:26px">Recebimento</div>
+  <div class="form-grade">
+    <div class="campo l-2"><label class="rot">Chave PIX</label><input class="inp" name="pix" value="{{ e.pix or '' }}" placeholder="CNPJ, e-mail, celular ou chave aleatória">{% if e.pix %}<small class="dica">Chave identificada como {{ tipo_pix(e.pix) }}: {{ e.pix }}</small>{% endif %}</div>
+    <div class="l-2 aviso-box">{{ ic('info','sm') }}<div>A chave PIX e o QR Code com o valor exato saem no PDF do orçamento para o cliente pagar. A cidade precisa estar preenchida.</div></div>
+  </div>
+
+  <div class="secao-titulo" style="margin-top:26px">Nota fiscal</div>
+  <div class="form-grade">
+    <div class="campo l-2"><label class="rot">Regime tributário</label><select class="inp" name="crt">{% for k, r in REGIMES.items() %}<option value="{{ k }}" {{ 'selected' if e.crt|string == k|string }}>{{ r }}</option>{% endfor %}</select><div class="ajuda">Confirme com o contador. Define os impostos da nota.</div></div>
+    <div class="campo l-1"><label class="rot">Série</label><input class="inp num" name="nfe_serie" value="{{ e.nfe_serie }}" inputmode="numeric"></div>
+    <div class="campo l-1"><label class="rot">Próximo número</label><input class="inp num" name="nfe_proximo" value="{{ e.nfe_proximo }}" inputmode="numeric"><div class="ajuda">Continue a numeração do GADM.</div></div>
+    <div class="campo l-2"><label class="rot">Ambiente</label><select class="inp" name="nfe_ambiente" id="ambiente">{% for k, r in AMBIENTES.items() %}<option value="{{ k }}" {{ 'selected' if e.nfe_ambiente|string == k|string }}>{{ r }}{{ ' (testes, sem valor fiscal)' if k == 2 else ' (notas com valor fiscal)' }}</option>{% endfor %}</select></div>
+    <div class="campo l-2" id="conf-producao" style="justify-content:flex-end;{{ '' if e.nfe_ambiente|string == '1' else 'display:none' }}"><label class="check"><input type="checkbox" name="confirma_producao" value="1" {{ 'checked' if e.nfe_ambiente|string == '1' }}> Entendo que em produção as notas têm valor fiscal</label></div>
+  </div>
+  <div class="form-rodape"><a class="btn fantasma" href="{{ url_for('conf.empresas') }}">Voltar</a><button class="btn prim" type="submit">Salvar</button></div>
+</form>
+
+{% if e.id %}
+<div class="card card-corpo" id="nfe">
+  <div class="secao-titulo">Certificado digital A1</div>
+  <div class="grade g-2">
+    <div>
+      {% if e.cert_arquivo %}
+      <dl class="dados">
+        <dt>Titular</dt><dd>{{ e.cert_titular }}</dd>
+        <dt>Válido até</dt><dd>{{ e.cert_validade|data }}{% if e.cert_validade and e.cert_validade < HOJE %} <span class="badge b-vermelho">Vencido</span>{% elif e.cert_validade and e.cert_validade < AVISO_CERT %} <span class="badge b-amarelo">Vence em breve</span>{% else %} <span class="badge b-verde">Válido</span>{% endif %}</dd>
+      </dl>
+      <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">
+        <form method="post" action="{{ url_for('conf.empresa_sefaz', id=e.id) }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn prim" type="submit">{{ ic('pulse','sm') }} Testar comunicação com a SEFAZ</button></form>
+        <form method="post" action="{{ url_for('conf.empresa_sefaz', id=e.id) }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="contingencia" value="1"><button class="btn" type="submit">Testar contingência</button></form>
+        <form method="post" action="{{ url_for('conf.empresa_certificado', id=e.id) }}" data-confirma="Remover o certificado desta empresa?"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="remover"><button class="btn perigo" type="submit">Remover</button></form>
+      </div>
+      <p class="sutil" style="margin-top:10px">O teste consulta o status do serviço {% if e.uf %}em {{ autorizador_uf(e.uf) }}, que autoriza as notas de {{ e.uf }},{% endif %} no ambiente de {{ AMBIENTES[e.nfe_ambiente|int]|lower }} usando este certificado.</p>
+      {% else %}
+      <p class="muted" style="margin-top:0">Nenhum certificado cadastrado. Ele é necessário para assinar e transmitir as notas.</p>
+      {% endif %}
+    </div>
+    <form method="post" enctype="multipart/form-data" action="{{ url_for('conf.empresa_certificado', id=e.id) }}" autocomplete="off">
+      <input type="hidden" name="_csrf" value="{{ csrf }}">
+      <div class="campo" style="margin-bottom:12px"><label class="rot">{{ 'Trocar certificado' if e.cert_arquivo else 'Arquivo do certificado (.pfx)' }}</label><input class="inp" type="file" name="pfx" accept=".pfx,.p12" required style="padding:7px 10px;height:auto"></div>
+      <div class="campo" style="margin-bottom:12px"><label class="rot">Senha do certificado</label><input class="inp" type="password" name="senha" autocomplete="new-password"></div>
+      <button class="btn" type="submit">{{ ic('key','sm') }} Salvar certificado</button>
+      <p class="sutil">A senha fica guardada criptografada. O arquivo fica em dados/certificados; inclua essa pasta nos backups.</p>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script>(function () { const a = document.getElementById('ambiente'), c = document.getElementById('conf-producao'); a && a.addEventListener('change', () => { c.style.display = a.value === '1' ? 'flex' : 'none'; }); })();</script>{% endblock %}

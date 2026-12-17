@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic, vazio %}
+{% block titulo %}Reativação{% endblock %}
+{% block conteudo %}
+<div class="cabecalho">
+  <div><h1>Reativação</h1><p>Clientes que já compraram, mas estão há mais de {{ dias }} dias sem comprar. Os que mais compraram aparecem primeiro.</p></div>
+  <form class="acoes" method="get">
+    <select class="inp" name="vendedor" onchange="this.form.submit()" style="width:auto">
+      <option value="">Todos os responsáveis</option>
+      {% for v in vendedores %}<option value="{{ v.id }}" {{ 'selected' if vendedor_id == v.id }}>{{ v.nome }}</option>{% endfor %}
+    </select>
+  </form>
+</div>
+<div class="card">
+  {% if itens %}
+  <div class="tabela-env"><table class="tab">
+    <thead><tr><th>Cliente</th><th>Responsável</th><th class="direita">Última compra</th><th class="direita">Compras</th><th class="direita">Total comprado</th><th>Último contato</th><th></th></tr></thead>
+    <tbody>
+    {% for c in itens %}
+    <tr class="clicavel" data-href="{{ url_for('crm.ficha', id=c.id) }}">
+      <td class="tit">{{ c.fantasia or c.nome }}<div class="sutil">{{ c.whatsapp or c.telefone or '' }}{% if c.cidade %} · {{ c.cidade }}/{{ c.uf }}{% endif %}</div></td>
+      <td>{{ c.responsavel or '—' }}</td>
+      <td class="direita nowrap">{{ c.ultima|data }}<div class="sutil">há {{ c.dias }} dias</div></td>
+      <td class="direita num">{{ c.compras }}</td>
+      <td class="direita num"><b>{{ c.total|moeda }}</b></td>
+      <td class="sutil">{{ c.ultimo_contato|data if c.ultimo_contato else 'Nenhum' }}</td>
+      <td class="direita"><a class="btn sm" href="{{ url_for('crm.ficha', id=c.id) }}">Abrir ficha</a></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <div class="paginacao"><span>{{ itens|length }} cliente{{ 's' if itens|length != 1 }} para reativar</span></div>
+  {% else %}
+  {{ vazio('refresh', 'Nenhum cliente para reativar', 'Todos os clientes que já compraram fizeram uma compra nos últimos ' ~ dias ~ ' dias.') }}
+  {% endif %}
+</div>
+{% endblock %}

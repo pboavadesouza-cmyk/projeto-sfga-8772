@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic, chip, vazio %}
+{% block titulo %}Empresas{% endblock %}
+{% block conteudo %}
+<div class="cabecalho"><div><h1>Empresas</h1><p>Cada CNPJ com o próprio estoque, vendas e dados de recebimento. A chave PIX sai automaticamente nos orçamentos.</p></div><div class="acoes"><a class="btn prim" href="{{ url_for('conf.empresa') }}">{{ ic('plus','sm') }} Nova empresa</a></div></div>
+{% if not empresas %}<div class="card">{{ vazio('building', 'Nenhuma empresa cadastrada', 'Cadastre os CNPJs que vão usar o sistema.', url_for('conf.empresa'), 'Nova empresa') }}</div>{% endif %}
+<div class="grade g-2">
+  {% for e in empresas %}
+  <a class="card card-corpo" href="{{ url_for('conf.empresa', id=e.id) }}" style="text-decoration:none;color:inherit;--cb:{{ e.cor }};{{ 'opacity:.55' if not e.ativo }}">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+      <div><h2>{{ e.razao }}</h2><p class="muted" style="margin:4px 0 0">CNPJ {{ e.cnpj }}</p></div>
+      <div style="display:flex;gap:6px">{% if not e.ativo %}<span class="badge b-cinza">Inativa</span>{% endif %}{{ chip(e.sigla, e.cor) }}</div>
+    </div>
+    <dl class="dados" style="margin-top:16px">
+      <dt>Inscrição estadual</dt><dd>{{ e.ie or '—' }}</dd>
+      <dt>Certificado A1</dt><dd>{% if not e.cert_validade %}<span class="sutil">Não cadastrado</span>{% elif e.cert_validade < HOJE %}<span class="badge b-vermelho">Vencido em {{ e.cert_validade|data }}</span>{% elif e.cert_validade < AVISO_CERT %}<span class="badge b-amarelo">Vence em {{ e.cert_validade|data }}</span>{% else %}<span class="badge b-verde">Válido até {{ e.cert_validade|data }}</span>{% endif %}</dd>
+      <dt>NF-e</dt><dd>{{ 'Produção' if e.nfe_ambiente == 1 else 'Homologação' }} · série {{ e.nfe_serie }} · próxima nº {{ e.nfe_proximo }}</dd>
+      <dt>PIX</dt><dd>{{ e.pix or '—' }}</dd>
+      <dt>Cidade</dt><dd>{% if e.cidade %}{{ e.cidade }}/{{ e.uf }}{% else %}<span style="color:var(--aviso)">Preencha para gerar o QR Code PIX</span>{% endif %}</dd>
+    </dl>
+  </a>
+  {% endfor %}
+</div>
+{% endblock %}

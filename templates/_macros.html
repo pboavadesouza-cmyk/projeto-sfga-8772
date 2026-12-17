@@ -1,0 +1,28 @@
+{% macro ic(nome, cls="") -%}<svg class="ic {{ cls }}"><use href="#i-{{ nome }}"/></svg>{%- endmacro %}
+
+{% macro chip(sigla, cor, extra="", cls="") -%}<span class="chip {{ cls }}" style="--c:{{ cor }}">{{ sigla }}{% if extra %} <span class="qt">{{ extra }}</span>{% endif %}</span>{%- endmacro %}
+
+{% macro status_badge(status, STATUS) -%}{% set s = STATUS.get(status, (status, 'cinza')) %}<span class="badge b-{{ s[1] }}">{{ s[0] }}</span>{%- endmacro %}
+
+{% macro paginacao(pagina, paginas, total, rotulo="registros") -%}
+<div class="paginacao">
+  <span>{{ total }} {{ rotulo }}</span>
+  {% if paginas > 1 %}
+  <div class="btns">
+    {% set args = request.args.to_dict() %}
+    {% if pagina > 1 %}{% set _ = args.update({'p': pagina - 1}) %}<a class="btn sm" href="?{{ args|urlencode }}">{{ ic('left','sm') }} Anterior</a>{% endif %}
+    <span class="btn sm fantasma" style="pointer-events:none">{{ pagina }} de {{ paginas }}</span>
+    {% if pagina < paginas %}{% set _ = args.update({'p': pagina + 1}) %}<a class="btn sm" href="?{{ args|urlencode }}">Próxima {{ ic('right','sm') }}</a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{%- endmacro %}
+
+{% macro vazio(icone, titulo, texto, acao_url=None, acao_txt=None) -%}
+<div class="vazio">
+  <div class="ic-vazio">{{ ic(icone, 'lg') }}</div>
+  <h3>{{ titulo }}</h3>
+  <p>{{ texto }}</p>
+  {% if acao_url %}<a class="btn prim" href="{{ acao_url }}">{{ ic('plus','sm') }} {{ acao_txt }}</a>{% endif %}
+</div>
+{%- endmacro %}

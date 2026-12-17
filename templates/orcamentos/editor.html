@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic, chip, status_badge %}
+{% block titulo %}Orçamento nº {{ o.numero }}{% endblock %}
+{% block conteudo %}
+<div class="migalha"><a href="{{ url_for('orc.lista') }}">Orçamentos</a> {{ ic('right','sm') }} nº {{ o.numero }}</div>
+<div class="cabecalho">
+  <div>
+    <h1 style="display:flex;align-items:center;gap:12px">Orçamento nº {{ o.numero }} {{ status_badge(o.status, STATUS) }}</h1>
+    <p>Criado em {{ o.criado_em|data }}{% if o.status == 'perdido' and o.motivo_perda %} · Motivo da perda: <b>{{ o.motivo_perda }}</b>{% endif %}</p>
+  </div>
+  <div class="acoes">
+    <a class="btn" href="{{ url_for('orc.pdf', id=o.id) }}" target="_blank" data-salvar-antes>{{ ic('printer','sm') }} PDF</a>
+    {% if whats %}<a class="btn" href="{{ whats }}" target="_blank" rel="noopener" data-salvar-antes>{{ ic('chat','sm') }} WhatsApp</a>{% endif %}
+    <form method="post" action="{{ url_for('orc.duplicar', id=o.id) }}" data-salvar-antes><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn" type="submit">{{ ic('copy','sm') }} Duplicar</button></form>
+    {% if o.status != 'faturado' %}
+    <form method="post" action="{{ url_for('orc.excluir', id=o.id) }}" data-confirma="Excluir o orçamento nº {{ o.numero }}? Essa ação não pode ser desfeita."><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn perigo" type="submit" data-sem-trava>{{ ic('trash','sm') }}</button></form>
+    {% endif %}
+  </div>
+</div>
+
+{% if editavel %}
+<div class="grade g-lado g-orc">
+  <div>
+    <div class="card card-corpo">
+      <div class="orc-topo">
+        <div class="campo cliente-sel">
+          <label class="rot">Cliente</label>
+          <input class="inp" id="cliente-busca" placeholder="Buscar por nome, fantasia ou CNPJ…" autocomplete="off" value="{{ o.cliente or '' }}">
+          <div class="sugestoes" id="cliente-sug"></div>
+          <div class="ajuda" id="cliente-info">{% if o.cliente_doc %}{{ o.cliente_doc|doc }}{% if o.cliente_cidade %} · {{ o.cliente_cidade }}/{{ o.cliente_uf }}{% endif %}{% else %}O cadastro de clientes é único para todas as empresas.{% endif %}</div>
+          {% if pode('crm') %}<a class="ajuda" id="cliente-ficha" href="{{ url_for('crm.ficha', id=o.cliente_id) if o.cliente_id else '#' }}" style="{{ '' if o.cliente_id else 'display:none' }}">Ficha do cliente e registrar contato →</a>{% endif %}
+        </div>
+        <div class="campo"><label class="rot">Vendedor</label>
+          <select class="inp" id="vendedor" {{ 'disabled' if o.cliente_responsavel_id }}><option value="">—</option>{% for v in vendedores %}<option value="{{ v.id }}" data-limite="{{ v.desconto_max_bp }}" {{ 'selected' if v.id == o.vendedor_id }}>{{ v.nome }}</option>{% endfor %}</select>
+          <div class="ajuda" id="limite-info"></div>
+          <div class="ajuda" id="carteira-info">{% if o.cliente_responsavel %}Cliente da carteira de {{ o.cliente_responsavel }}: a venda fica com ele.{% endif %}</div>
+        </div>
+        <div class="campo"><label class="rot">Pagamento</label>
+          <select class="inp" id="condicao">{% for c in condicoes %}<option {{ 'selected' if c.nome == o.condicao }}>{{ c.nome }}</option>{% endfor %}{% if o.condicao and o.condicao not in condicoes|map(attribute='nome')|list %}<option selected>{{ o.condicao }}</option>{% endif %}</select>
+        </div>
+        <div class="campo"><label class="rot">Validade</label><input class="inp" type="date" id="validade" value="{{ o.validade or '' }}"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="adicionar-barra">
+        <div class="busca-prod">
+          {{ ic('search') }}
+          <input class="inp" id="prod-busca" placeholder="Adicionar produto de qualquer empresa: digite descrição ou código…" autocomplete="off">
+          <div class="sugestoes" id="prod-sug"></div>
+        </div>
+      </div>
+      <div id="itens"></div>
+      <div style="padding:14px 16px;border-top:1px solid var(--borda)">
+        <label class="rot" for="obs">Observações do orçamento</label>
+        <textarea class="inp" id="obs" rows="2" placeholder="Aparece no PDF enviado ao cliente">{{ o.obs or '' }}</textarea>
+      </div>
+    </div>
+  </div>
+
+  <div class="resumo-lado">
+    <div class="card card-corpo">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><h2>Resumo</h2><span class="salvo" id="salvo"><span class="pt"></span><span>Salvo</span></span></div>
+      <div id="resumo-emp"></div>
+      <div class="resumo-total"><span class="muted">Total</span><span class="v" id="total-geral">R$ 0,00</span></div>
+      <div id="aviso-separacao" style="margin-top:14px"></div>
+      <div style="display:grid;gap:8px;margin-top:18px">
+        <form method="post" action="{{ url_for('orc.faturar', id=o.id) }}" data-salvar-antes data-confirma="Faturar este orçamento? O estoque de cada empresa será baixado e será criada uma venda para cada CNPJ.">
+          <input type="hidden" name="_csrf" value="{{ csrf }}">
+          <button class="btn ok" style="width:100%;height:42px" type="submit">{{ ic('check','sm') }} Faturar</button>
+        </form>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          {% if o.status == 'aberto' %}
+          <form method="post" action="{{ url_for('orc.mudar_status', id=o.id) }}" data-salvar-antes><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="aprovar"><button class="btn" style="width:100%" type="submit">Aprovar</button></form>
+          {% else %}
+          <form method="post" action="{{ url_for('orc.mudar_status', id=o.id) }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="reabrir"><button class="btn" style="width:100%" type="submit">{{ ic('undo','sm') }} Reabrir</button></form>
+          {% endif %}
+          <button class="btn perigo" type="button" data-abrir="modal-perda">Perdido</button>
+        </div>
+      </div>
+      <p class="sutil" style="margin:14px 0 0">As alterações são salvas automaticamente.</p>
+    </div>
+  </div>
+</div>
+
+<div class="sobreposicao" id="modal-perda">
+  <form class="modal" method="post" action="{{ url_for('orc.mudar_status', id=o.id) }}" data-salvar-antes>
+    <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="perder">
+    <div class="modal-cab"><h2>Marcar como perdido</h2><button class="btn fantasma sm" type="button" data-fechar>Fechar</button></div>
+    <div class="modal-corpo">
+      <label class="rot">Por que o cliente não fechou?</label>
+      <select class="inp" name="motivo" required>{% for m in MOTIVOS %}<option>{{ m }}</option>{% endfor %}</select>
+      <p class="sutil">Os motivos aparecem no relatório de vendas perdidas.</p>
+    </div>
+    <div class="form-rodape" style="margin:0;padding:14px 18px"><button class="btn perigo" type="submit">Confirmar</button></div>
+  </form>
+</div>
+
+{% else %}
+<div class="grade g-lado">
+  <div class="card">
+    {% for gr in grupos %}
+    <div class="grupo-emp" style="--c:{{ gr.cor }}">
+      <div class="grupo-emp-cab"><span class="nm">{{ chip(gr.sigla, gr.cor) }} {{ gr.empresa }}</span><b class="num">{{ gr.total|moeda }}</b></div>
+      <div class="tabela-env"><table class="tab">
+        <thead><tr><th>Produto</th><th class="direita">Qtd</th><th class="direita">Unitário</th><th class="direita">Desc.</th><th class="direita">Total</th></tr></thead>
+        <tbody>{% for i in gr.itens %}<tr><td><span class="tit">{{ i.descricao }}</span><div class="sutil">{{ i.codigo }}</div></td><td class="direita num">{{ i.qtd|num }} {{ i.unidade }}</td><td class="direita num">{{ i.preco|moeda }}</td><td class="direita num">{{ i.desconto_bp|pct if i.desconto_bp else '—' }}</td><td class="direita num"><b>{{ i.total|moeda }}</b></td></tr>{% endfor %}</tbody>
+      </table></div>
+    </div>
+    {% endfor %}
+    {% if o.obs %}<div style="padding:14px 16px;border-top:1px solid var(--borda)"><div class="sutil">Observações</div>{{ o.obs }}</div>{% endif %}
+  </div>
+  <div>
+    <div class="card card-corpo">
+      <dl class="dados">
+        <dt>Cliente</dt><dd>{% if o.cliente_id %}<a href="{{ url_for('cad.editar', ent='clientes', id=o.cliente_id) }}">{{ o.cliente }}</a>{% else %}—{% endif %}</dd>
+        <dt>Vendedor</dt><dd>{{ o.vendedor or '—' }}</dd>
+        <dt>Condição</dt><dd>{{ o.condicao or '—' }}</dd>
+        <dt>Total</dt><dd><b class="num">{{ grupos|sum(attribute='total')|moeda }}</b></dd>
+      </dl>
+      {% if o.status == 'perdido' %}
+      <form method="post" action="{{ url_for('orc.mudar_status', id=o.id) }}" style="margin-top:16px"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="reabrir"><button class="btn" style="width:100%" type="submit">{{ ic('undo','sm') }} Reabrir orçamento</button></form>
+      {% endif %}
+    </div>
+    {% if vendas %}
+    <div class="card">
+      <div class="card-cab"><h2>Vendas geradas</h2></div>
+      <div class="card-corpo">
+        <ul class="lista-simples">
+          {% for v in vendas %}
+          <li>{{ chip(v.sigla, v.cor) }}<a href="{{ url_for('orc.venda', id=v.id) }}" style="flex:1">Venda nº {{ v.numero }}</a>{% if v.status == 'cancelada' %}<span class="badge b-vermelho">Cancelada</span>{% endif %}<b class="num">{{ v.total|moeda }}</b></li>
+          {% endfor %}
+        </ul>
+        {% if vendas|length > 1 %}<p class="sutil" style="margin:10px 0 0">Separado automaticamente: uma venda por CNPJ.</p>{% endif %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if editavel %}
+<script>
+window.ORC = {
+  id: {{ o.id }},
+  cab: {{ cabecalho_json|tojson }},
+  itens: {{ itens_json|tojson }},
+  liberaDesconto: {{ 'true' if libera_desconto else 'false' }}
+};
+window.ORC.empresas = [{% for e in EMPRESAS %}{id: {{ e.id }}, sigla: {{ e.sigla|tojson }}, cor: {{ e.cor|tojson }}, nome: {{ (e.fantasia or e.razao)|tojson }}}{{ ',' if not loop.last }}{% endfor %}];
+</script>
+<script src="{{ url_for('static', filename='js/orcamento.js') }}"></script>
+{% endif %}
+{% endblock %}

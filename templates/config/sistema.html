@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic %}
+{% block titulo %}Sistema{% endblock %}
+{% block conteudo %}
+<div class="cabecalho"><div><h1>Sistema</h1><p>Backup, dados de demonstração e histórico de alterações.</p></div><div class="acoes"><span class="badge b-azul">Versão {{ VERSAO }}</span></div></div>
+<div class="card card-corpo" style="margin-bottom:18px">
+  <div class="secao-titulo">Identidade do sistema</div>
+  <form method="post" action="{{ url_for('conf.nome_sistema') }}" class="form-grade" style="align-items:end">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <div class="campo l-1"><label class="rot">Nome do sistema</label><input class="inp" name="nome_sistema" value="{{ NOME_SISTEMA }}" maxlength="40" required></div>
+    <div class="campo l-2"><label class="rot">Subtítulo</label><input class="inp" name="subtitulo" value="{{ SUBTITULO }}" maxlength="60"></div>
+    <div class="l-1"><button class="btn prim" type="submit">Salvar</button></div>
+  </form>
+</div>
+<div class="grade g-2">
+  <div class="card card-corpo">
+    <h2>Backup</h2>
+    <p class="muted">Gera uma cópia completa (banco de dados, fotos dos produtos e certificados digitais) na pasta <code>dados/backups</code>. O sistema também faz um backup automático por dia ao abrir e guarda os últimos 15.</p>
+    <form method="post" action="{{ url_for('conf.backup') }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn prim" type="submit">{{ ic('db','sm') }} Fazer backup agora</button></form>
+    {% if backups %}
+    <ul class="lista-simples" style="margin-top:12px">{% for b in backups %}<li><a href="{{ url_for('conf.baixar_backup', nome=b.nome) }}" style="flex:1">{{ b.nome }}</a><span class="sutil">{{ b.tamanho }} KB</span></li>{% endfor %}</ul>
+    {% endif %}
+  </div>
+  <div class="card card-corpo">
+    <h2>Dados de demonstração</h2>
+    <p class="muted">Produtos, clientes e vendedores de exemplo para testar o sistema. Ficam marcados e podem ser apagados depois, com os orçamentos e vendas de teste.</p>
+    {% if demo %}
+    <form method="post" action="{{ url_for('conf.demo') }}" data-confirma="Apagar todos os dados de demonstração, incluindo orçamentos e vendas de teste?"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="apagar"><button class="btn perigo" type="submit">{{ ic('trash','sm') }} Apagar demonstração ({{ demo }} produtos)</button></form>
+    {% else %}
+    <form method="post" action="{{ url_for('conf.demo') }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="carregar"><button class="btn" type="submit">{{ ic('layers','sm') }} Carregar demonstração</button></form>
+    {% endif %}
+  </div>
+</div>
+<div class="card">
+  <div class="card-cab"><h2>Histórico de alterações</h2><span class="sutil">Últimos 60 registros</span></div>
+  <div class="tabela-env" style="margin-top:12px"><table class="tab">
+    <thead><tr><th>Data</th><th>Usuário</th><th>Ação</th><th>Registro</th><th>Detalhe</th></tr></thead>
+    <tbody>{% for l in log %}<tr><td class="muted nowrap">{{ l.data|data }}</td><td>{{ l.usuario or '—' }}</td><td>{{ l.acao }}</td><td class="muted">{{ l.entidade or '' }}{{ (' #' ~ l.entidade_id) if l.entidade_id }}</td><td class="muted">{{ l.detalhe or '' }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endblock %}

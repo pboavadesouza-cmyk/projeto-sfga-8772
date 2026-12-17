@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic, chip, paginacao, vazio %}
+{% block titulo %}Produtos{% endblock %}
+{% block conteudo %}
+<div class="cabecalho">
+  <div><h1>Produtos</h1><p>Catálogo de todas as empresas. Estoque, preço e tributação ficam separados por CNPJ.</p></div>
+  <div class="acoes">
+    <a class="btn" href="{{ url_for('prod.exportar', **request.args.to_dict()) }}">{{ ic('download','sm') }} Excel</a>
+    {% if pode('cadastros') %}<a class="btn" href="{{ url_for('imp.importar') }}">{{ ic('layers','sm') }} Importar planilha</a>
+    <a class="btn prim" href="{{ url_for('prod.editar') }}">{{ ic('plus','sm') }} Novo produto</a>{% endif %}
+  </div>
+</div>
+<div class="card">
+  <form class="filtros" method="get">
+    <div class="busca">{{ ic('search','sm') }}<input class="inp" name="q" value="{{ termo }}" placeholder="Descrição, código, marca ou EAN…" autofocus></div>
+    <select class="inp" name="empresa" onchange="this.form.submit()">
+      <option value="">Todas as empresas</option>
+      {% for e in EMPRESAS %}<option value="{{ e.id }}" {{ 'selected' if empresa_id == e.id }}>{{ e.sigla }}</option>{% endfor %}
+    </select>
+    <select class="inp" name="grupo" onchange="this.form.submit()">
+      <option value="">Todos os grupos</option>
+      {% for gr in grupos %}<option value="{{ gr.id }}" {{ 'selected' if grupo_id == gr.id }}>{{ gr.nome }}</option>{% endfor %}
+    </select>
+    <select class="inp" name="situacao" onchange="this.form.submit()">
+      {% for k, r in [('', 'Ativos'), ('com_estoque', 'Com estoque'), ('abaixo_minimo', 'Abaixo do mínimo'), ('inativos', 'Inativos')] %}
+      <option value="{{ k }}" {{ 'selected' if situacao == k }}>{{ r }}</option>
+      {% endfor %}
+    </select>
+  </form>
+  {% if produtos %}
+  <div class="tabela-env"><table class="tab">
+    <thead><tr><th style="width:64px"></th><th>Código</th><th>Produto</th><th>Disponível em (estoque · preço)</th></tr></thead>
+    <tbody>
+    {% for p in produtos %}
+    <tr class="clicavel" data-href="{{ url_for('prod.editar', id=p.id) }}">
+      <td style="padding-right:0">{% if capas.get(p.id) %}<img class="mini" src="{{ foto_mini(capas[p.id]) }}" alt="" loading="lazy">{% else %}<span class="mini vazia">{{ ic('box','sm') }}</span>{% endif %}</td>
+      <td class="nowrap sutil mono">{{ p.codigo }}</td>
+      <td><span class="tit">{{ p.descricao }}</span><div class="sutil">{{ p.grupo or 'Sem grupo' }}{% if p.marca %} · {{ p.marca }}{% endif %} · {{ p.unidade }}{% if p.peso_g %} · {{ p.peso_g|peso }}{% endif %}</div></td>
+      <td>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+        {% for e in mapa.get(p.id, []) %}
+          <span title="{{ e.fantasia }}: {{ e.estoque|num }} {{ p.unidade }} · {{ e.preco|moeda }}">{{ chip(e.sigla, e.cor, (e.estoque|num) ~ ' · ' ~ (e.preco|moeda), 'zerado' if e.estoque <= 0) }}</span>
+        {% else %}<span class="sutil">Não vinculado</span>{% endfor %}
+        </div>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {{ paginacao(pagina, paginas, total, 'produtos') }}
+  {% elif termo or empresa_id or grupo_id or situacao %}
+  {{ vazio('search', 'Nenhum produto encontrado', 'Tente outros termos ou limpe os filtros.') }}
+  {% else %}
+  {{ vazio('box', 'Nenhum produto cadastrado', 'Cadastre os produtos ou carregue os dados de demonstração em Configurações › Sistema.', url_for('prod.editar') if pode('cadastros') else None, 'Novo produto') }}
+  {% endif %}
+</div>
+{% endblock %}

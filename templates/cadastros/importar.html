@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic %}
+{% block titulo %}Importar {{ cfg.titulo|lower }}{% endblock %}
+{% block conteudo %}
+<div class="migalha"><a href="{{ url_for('cad.lista', ent=ent) }}">{{ cfg.titulo }}</a> {{ ic('right','sm') }} Importar</div>
+<div class="cabecalho">
+  <div><h1>Importar <span class="destaque">{{ cfg.titulo|lower }}</span></h1><p>Traga vários cadastros de uma vez a partir de uma planilha. Antes de gravar, você confere tudo.</p></div>
+  <div class="acoes"><a class="btn" href="{{ url_for('impcad.modelo', ent=ent) }}">{{ ic('download','sm') }} Baixar modelo de planilha</a></div>
+</div>
+<div class="grade g-lado">
+  <form class="card card-corpo" method="post" enctype="multipart/form-data" id="form-imp">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <div class="secao-titulo">Planilha</div>
+    <input class="inp" type="file" name="arquivo" accept=".xlsx,.xlsm,.csv,.txt" required style="padding:7px 10px;height:auto">
+    <div class="ajuda">Excel (.xlsx) ou .csv. Só a coluna Nome ou Razão social é obrigatória; as outras entram se existirem.</div>
+    <div class="aviso-box" style="margin-top:18px">{{ ic('info','sm') }}<div>Nada é gravado agora. Na próxima tela aparecem os cadastros novos, os que serão atualizados e as linhas com problema, e você decide se confirma.</div></div>
+    <div class="form-rodape">
+      <a class="btn fantasma" href="{{ url_for('cad.lista', ent=ent) }}">Cancelar</a>
+      <button class="btn prim" type="submit">{{ ic('upload','sm') }} Ler planilha</button>
+    </div>
+    <div class="aviso-box" id="aguarde" style="display:none;margin-top:14px">{{ ic('clock','sm') }}<div>Lendo a planilha…</div></div>
+  </form>
+  <div class="card card-corpo">
+    <h2 style="margin-bottom:12px">Como funciona</h2>
+    <dl class="dados" style="grid-template-columns:120px 1fr">
+      <dt>Colunas</dt><dd>Use o modelo ou a sua própria planilha. Títulos como CNPJ, CPF, Razão social, Nome, Fone, Celular, Município e Estado são reconhecidos.</dd>
+      <dt>CNPJ / CPF</dt><dd>Pode vir com ou sem pontos. Documento inválido fica de fora. {% if ent == 'clientes' %}O tipo (pessoa física ou jurídica) sai do próprio documento.{% endif %}</dd>
+      <dt>Já cadastrado</dt><dd>Mesmo CNPJ/CPF: só os campos preenchidos na planilha são atualizados. Nada é apagado.</dd>
+      <dt>Sem documento</dt><dd>Vira cadastro novo. Na planilha tirada em Exportar planilha, a coluna ID Sistema identifica cada cadastro: dá para corrigir no Excel e subir de volta sem duplicar.</dd>
+      <dt>Ajustes</dt><dd>CEP, telefone e documento são formatados; nome do estado vira sigla (Paraná → PR).</dd>
+      <dt>Inscrição estadual</dt><dd>Vem da planilha. A consulta na Receita continua no botão de cada cadastro.</dd>
+    </dl>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script>document.getElementById('form-imp').addEventListener('submit', () => { document.getElementById('aguarde').style.display = 'flex'; });</script>{% endblock %}

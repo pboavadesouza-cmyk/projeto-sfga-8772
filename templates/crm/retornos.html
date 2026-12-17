@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic, vazio %}
+{% block titulo %}Retornos{% endblock %}
+{% block conteudo %}
+<div class="cabecalho">
+  <div><h1>Retornos</h1><p>Clientes para chamar. Orçamentos sem resposta há 5 dias entram aqui sozinhos.</p></div>
+  {% if gestor %}
+  <form class="acoes" method="get">
+    <select class="inp" name="vendedor" onchange="this.form.submit()" style="width:auto">
+      <option value="">{{ 'Todos os vendedores' if todos else 'Só os meus' }}</option>
+      {% for v in vendedores %}<option value="{{ v.id }}" {{ 'selected' if vendedor_id == v.id }}>{{ v.nome }}</option>{% endfor %}
+    </select>
+    {% if not vendedor_id %}<a class="btn" href="?{{ {'ver': '' if todos else 'todos'}|urlencode }}">{{ 'Só os meus' if todos else 'Ver de todos' }}</a>{% endif %}
+  </form>
+  {% endif %}
+</div>
+{% set total = grupos.atrasados|length + grupos.hoje|length + grupos.proximos|length %}
+{% if not total %}
+<div class="card">{{ vazio('bell', 'Nenhum retorno pendente', 'Agende retornos na ficha do cliente. Orçamentos parados há 5 dias também aparecem aqui.') }}</div>
+{% endif %}
+{% for chave, titulo in [('atrasados', 'Atrasados'), ('hoje', 'Para hoje'), ('proximos', 'Próximos')] %}
+{% if grupos[chave] %}
+<div class="card">
+  <div class="card-cab"><h2>{{ titulo }} <span class="badge {{ 'b-vermelho' if chave == 'atrasados' else 'b-azul' if chave == 'hoje' else 'b-cinza' }}">{{ grupos[chave]|length }}</span></h2></div>
+  <div class="tabela-env"><table class="tab">
+    <thead><tr><th>Data</th><th>Cliente</th><th>Lembrete</th><th>Responsável</th><th></th></tr></thead>
+    <tbody>
+    {% for l in grupos[chave] %}
+    <tr>
+      <td class="nowrap {{ 'atrasado' if chave == 'atrasados' }}">{{ l.data|data }}</td>
+      <td class="tit">{% if l.cliente_id %}<a href="{{ url_for('crm.ficha', id=l.cliente_id) }}">{{ l.fantasia or l.cliente }}</a><div class="sutil">{{ l.whatsapp or l.telefone or '' }}</div>{% else %}—{% endif %}</td>
+      <td>{{ l.texto }}{% if l.origem == 'automatico' %} <span class="badge b-amarelo">automático</span>{% endif %}{% if l.orcamento %}<div class="sutil"><a href="{{ url_for('orc.editar', id=l.orcamento_id) }}">Orçamento nº {{ l.orcamento }}</a></div>{% endif %}</td>
+      <td class="sutil">{{ l.vendedor or '—' }}</td>
+      <td class="direita nowrap">
+        {% if l.cliente_id %}<a class="btn sm" href="{{ url_for('crm.ficha', id=l.cliente_id) }}">Registrar contato</a>{% endif %}
+        <form method="post" action="{{ url_for('crm.concluir', id=l.id) }}" style="display:inline"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="voltar" value="{{ request.full_path }}"><button class="btn sm" type="submit" title="Marcar como feito">{{ ic('check','sm') }} Feito</button></form>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endif %}
+{% endfor %}
+{% endblock %}

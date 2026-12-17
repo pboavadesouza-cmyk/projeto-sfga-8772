@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic, vazio %}
+{% block titulo %}Vendas perdidas{% endblock %}
+{% block conteudo %}
+<div class="cabecalho"><div><h1>Vendas perdidas</h1><p>Por que os orçamentos não fecharam.</p></div></div>
+<div class="card">
+  <form class="filtros" method="get">
+    <input class="inp" type="date" name="de" value="{{ de }}" onchange="this.form.submit()">
+    <input class="inp" type="date" name="ate" value="{{ ate }}" onchange="this.form.submit()">
+    <span style="margin-left:auto" class="muted">{{ qtd }} orçamento{{ 's' if qtd != 1 }} · <b class="num" style="color:var(--txt)">{{ total|moeda }}</b></span>
+  </form>
+  {% if motivos %}
+  <div class="card-corpo">
+    {% set mx = motivos[0].qtd %}
+    <ul class="lista-simples">
+      {% for m in motivos %}
+      <li style="flex-direction:column;align-items:stretch;gap:6px">
+        <div style="display:flex;justify-content:space-between"><b>{{ m.motivo or 'Sem motivo' }}</b><span class="muted num">{{ m.qtd }} · {{ m.total|moeda }}</span></div>
+        <div class="barra-h"><span style="width:{{ m.qtd / mx * 100 }}%;--c:var(--erro)"></span></div>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  <div class="tabela-env"><table class="tab">
+    <thead><tr><th>Nº</th><th>Cliente</th><th>Vendedor</th><th>Motivo</th><th class="direita">Total</th></tr></thead>
+    <tbody>{% for o in lista %}<tr class="clicavel" data-href="{{ url_for('orc.editar', id=o.id) }}"><td class="num tit">{{ o.numero }}</td><td>{{ o.cliente or '—' }}</td><td class="muted">{{ o.vendedor or '—' }}</td><td>{{ o.motivo_perda }}</td><td class="direita num">{{ o.total|moeda }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}{{ vazio('xcircle', 'Nenhuma venda perdida no período', 'Ótimo sinal.') }}{% endif %}
+</div>
+{% endblock %}

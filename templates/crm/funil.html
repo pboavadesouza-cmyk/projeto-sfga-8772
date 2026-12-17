@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic, chip %}
+{% block titulo %}Funil de vendas{% endblock %}
+{% block conteudo %}
+<div class="cabecalho">
+  <div><h1>Funil de vendas</h1><p>Arraste o orçamento para mudar a etapa. Ganhos e perdidos mostram os últimos {{ dias }} dias.</p></div>
+  <form class="acoes" method="get">
+    <select class="inp" name="vendedor" onchange="this.form.submit()" style="width:auto">
+      <option value="">Todos os vendedores</option>
+      {% for v in vendedores %}<option value="{{ v.id }}" {{ 'selected' if vendedor_id == v.id }}>{{ v.nome }}</option>{% endfor %}
+    </select>
+  </form>
+</div>
+<div class="funil" id="funil">
+  {% for chave, col in colunas.items() %}
+  <section class="funil-col" data-etapa="{{ chave }}">
+    <header><b>{{ col.titulo }}</b><span class="sutil">{{ col.itens|length }} · {{ col.total|moeda }}</span></header>
+    <div class="funil-lista">
+      {% for o in col.itens %}
+      <article class="funil-card {{ 'parado' if o.parado }}" draggable="{{ 'true' if chave in ('enviado','negociacao') else 'false' }}" data-id="{{ o.id }}" data-numero="{{ o.numero }}" data-href="{{ url_for('orc.editar', id=o.id) }}">
+        <div class="fc-topo"><span class="mono">nº {{ o.numero }}</span><b class="num">{{ o.total|moeda }}</b></div>
+        <div class="fc-cli">{{ o.fantasia or o.cliente or 'Sem cliente' }}</div>
+        <div class="fc-rodape">
+          <span class="sutil">{{ o.vendedor or 'Sem vendedor' }}</span>
+          <span>{% for s in (o.siglas or '').split(',') if s %}{{ chip(s, cores.get(s, '#888')) }}{% endfor %}</span>
+        </div>
+        {% if o.parado %}<div class="fc-alerta">{{ ic('clock','sm') }} Sem resposta há mais de 5 dias</div>{% endif %}
+        {% if chave == 'perdido' and o.motivo_perda %}<div class="sutil" style="margin-top:6px">{{ o.motivo_perda }}</div>{% endif %}
+      </article>
+      {% else %}
+      <p class="sutil funil-vazio">Nenhum orçamento.</p>
+      {% endfor %}
+    </div>
+  </section>
+  {% endfor %}
+</div>
+
+<div class="sobreposicao" id="modal-ganho">
+  <form class="modal" method="post" id="form-ganho">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <div class="modal-cab"><h2>Faturar orçamento <span data-num></span></h2><button class="btn fantasma sm" type="button" data-fechar>Fechar</button></div>
+    <div class="modal-corpo"><p>O estoque de cada empresa será baixado e será criada uma venda para cada CNPJ. A venda fica com o vendedor responsável pelo cliente.</p></div>
+    <div class="form-rodape" style="margin:0;padding:14px 18px"><button class="btn fantasma" type="button" data-fechar>Cancelar</button><button class="btn ok" type="submit">{{ ic('check','sm') }} Faturar</button></div>
+  </form>
+</div>
+<div class="sobreposicao" id="modal-perdido">
+  <form class="modal" method="post" id="form-perdido">
+    <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="perder">
+    <div class="modal-cab"><h2>Orçamento <span data-num></span> perdido</h2><button class="btn fantasma sm" type="button" data-fechar>Fechar</button></div>
+    <div class="modal-corpo">
+      <label class="rot">Por que o cliente não fechou?</label>
+      <select class="inp" name="motivo" required>{% for m in MOTIVOS %}<option>{{ m }}</option>{% endfor %}</select>
+    </div>
+    <div class="form-rodape" style="margin:0;padding:14px 18px"><button class="btn fantasma" type="button" data-fechar>Cancelar</button><button class="btn perigo" type="submit">Marcar como perdido</button></div>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  let arrastando = null;
+  document.querySelectorAll('.funil-card').forEach(card => {
+    card.addEventListener('click', () => { location.href = card.dataset.href; });
+    card.addEventListener('dragstart', e => { arrastando = card; card.classList.add('arrastando'); e.dataTransfer.effectAllowed = 'move'; });
+    card.addEventListener('dragend', () => { card.classList.remove('arrastando'); document.querySelectorAll('.funil-col').forEach(c => c.classList.remove('alvo')); });
+  });
+  document.querySelectorAll('.funil-col').forEach(col => {
+    col.addEventListener('dragover', e => { if (arrastando) { e.preventDefault(); col.classList.add('alvo'); } });
+    col.addEventListener('dragleave', () => col.classList.remove('alvo'));
+    col.addEventListener('drop', async e => {
+      e.preventDefault();
+      col.classList.remove('alvo');
+      const card = arrastando; arrastando = null;
+      if (!card) return;
+      const id = card.dataset.id, etapa = col.dataset.etapa;
+      if (card.closest('.funil-col') === col) return;
+      if (etapa === 'ganho' || etapa === 'perdido') {
+        const m = document.getElementById('modal-' + etapa);
+        const f = m.querySelector('form');
+        f.action = etapa === 'ganho' ? `/orcamentos/${id}/faturar` : `/orcamentos/${id}/status`;
+        m.querySelector('[data-num]').textContent = 'nº ' + card.dataset.numero;
+        m.classList.add('aberto');
+        return;
+      }
+      try {
+        await api(`/crm/api/orcamentos/${id}/etapa`, { method: 'POST', body: { etapa } });
+        location.reload();
+      } catch (err) { toast(err.message, 'erro'); }
+    });
+  });
+})();
+</script>
+{% endblock %}

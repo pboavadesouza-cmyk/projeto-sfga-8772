@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic %}
+{% block titulo %}Resultado da importação{% endblock %}
+{% block conteudo %}
+<div class="migalha"><a href="{{ url_for('prod.lista') }}">Produtos</a> {{ ic('right','sm') }} <a href="{{ url_for('imp.importar') }}">Importar</a> {{ ic('right','sm') }} Resultado</div>
+<div class="cabecalho">
+  <div><h1>Importação <span class="destaque">concluída</span></h1><p>Produtos vinculados a: {{ siglas }}.</p></div>
+  <div class="acoes"><a class="btn prim" href="{{ url_for('prod.lista') }}">Ver produtos</a></div>
+</div>
+<div class="grade g-4">
+  <div class="card kpi" style="--c:var(--verde)"><span class="ic-k">{{ ic('plus','xl') }}</span><div><div class="rot">Novos</div><div class="val">{{ resumo.criados }}</div></div></div>
+  <div class="card kpi" style="--c:var(--acento)"><span class="ic-k">{{ ic('undo','xl') }}</span><div><div class="rot">Atualizados</div><div class="val">{{ resumo.atualizados }}</div></div></div>
+  <div class="card kpi" style="--c:var(--magenta)"><span class="ic-k">{{ ic('layers','xl') }}</span><div><div class="rot">Fotos baixadas</div><div class="val">{{ resumo.fotos }}</div>{% if resumo.falhas_foto %}<div class="det" style="color:var(--aviso)">{{ resumo.falhas_foto }} não baixaram</div>{% endif %}</div></div>
+  <div class="card kpi" style="--c:{{ 'var(--erro)' if resumo.erros else 'var(--laranja)' }}"><span class="ic-k">{{ ic('alert','xl') }}</span><div><div class="rot">Erros / ignorados</div><div class="val">{{ resumo.erros }} / {{ resumo.ignorados }}</div></div></div>
+</div>
+<div class="card" style="margin-top:18px">
+  <div class="tabela-env"><table class="tab">
+    <thead><tr><th>Linha</th><th>Código</th><th>Produto</th><th>Resultado</th><th class="direita">Fotos</th><th>Observações</th></tr></thead>
+    <tbody>
+    {% for r in resultado %}
+    <tr>
+      <td class="mono sutil">{{ r.linha }}</td>
+      <td class="mono">{{ r.codigo }}</td>
+      <td class="tit">{{ r.descricao }}</td>
+      <td><span class="badge {{ {'criado':'b-verde','atualizado':'b-azul','ignorado':'b-cinza','erro':'b-vermelho'}.get(r.acao,'b-cinza') }}">{{ r.acao }}</span></td>
+      <td class="direita num">{{ r.fotos }}</td>
+      <td class="sutil">{{ r.avisos|join(' · ') }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endblock %}

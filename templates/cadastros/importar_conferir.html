@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic %}
+{% block titulo %}Conferir importação{% endblock %}
+{% block conteudo %}
+<div class="migalha"><a href="{{ url_for('cad.lista', ent=ent) }}">{{ cfg.titulo }}</a> {{ ic('right','sm') }} <a href="{{ url_for('impcad.importar', ent=ent) }}">Importar</a> {{ ic('right','sm') }} Conferir</div>
+<div class="cabecalho">
+  <div><h1>Conferir <span class="destaque">importação</span></h1><p>{{ lote.arquivo }} · {{ total_itens }} {{ 'linha' if total_itens == 1 else 'linhas' }}. Nada foi gravado ainda.</p></div>
+  <div class="acoes">
+    <a class="btn fantasma" href="{{ url_for('impcad.importar', ent=ent) }}">Cancelar</a>
+    {% if resumo.novos or resumo.atualizar %}
+    <form method="post" action="{{ url_for('impcad.confirmar', ent=ent, token=token) }}" id="form-conf">
+      <input type="hidden" name="_csrf" value="{{ csrf }}">
+      <button class="btn prim" type="submit">{{ ic('check','sm') }} Gravar {{ resumo.novos + resumo.atualizar }} {{ cfg.singular if resumo.novos + resumo.atualizar == 1 else cfg.titulo|lower }}</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+<div class="grade g-4">
+  <div class="card kpi" style="--c:var(--verde)"><span class="ic-k">{{ ic('plus','xl') }}</span><div><div class="rot">Novos</div><div class="val">{{ resumo.novos }}</div></div></div>
+  <div class="card kpi" style="--c:var(--acento)"><span class="ic-k">{{ ic('undo','xl') }}</span><div><div class="rot">Serão atualizados</div><div class="val">{{ resumo.atualizar }}</div></div></div>
+  <div class="card kpi" style="--c:var(--laranja)"><span class="ic-k">{{ ic('check','xl') }}</span><div><div class="rot">Já iguais</div><div class="val">{{ resumo.iguais }}</div><div class="det">ficam como estão</div></div></div>
+  <div class="card kpi" style="--c:{{ 'var(--erro)' if resumo.erros else 'var(--magenta)' }}"><span class="ic-k">{{ ic('alert','xl') }}</span><div><div class="rot">Com erro</div><div class="val">{{ resumo.erros }}</div>{% if resumo.erros %}<div class="det"><a href="{{ url_for('impcad.erros', ent=ent, token=token) }}">baixar essas linhas</a></div>{% endif %}</div></div>
+</div>
+<div class="card card-corpo" style="margin-top:18px">
+  <div class="sutil"><strong>Colunas reconhecidas:</strong> {{ lote.reconhecidas|join(', ') }}{% if lote.ignoradas %} · <strong>Ignoradas:</strong> {{ lote.ignoradas|join(', ') }}{% endif %}</div>
+</div>
+<div class="card" style="margin-top:18px">
+  <div class="tabela-env"><table class="tab">
+    <thead><tr><th>Linha</th><th>Nome</th><th>CNPJ / CPF</th><th>Resultado</th><th>Observações</th></tr></thead>
+    <tbody>
+    {% for r in itens %}
+    <tr>
+      <td class="mono sutil">{{ r.linha }}</td>
+      <td class="tit">{% if r.id %}<a href="{{ url_for('cad.editar', ent=ent, id=r.id) }}" target="_blank">{{ r.nome or '—' }}</a>{% else %}{{ r.nome or '—' }}{% endif %}</td>
+      <td class="mono">{{ r.doc or '—' }}</td>
+      <td><span class="badge {{ {'novo':'b-verde','atualizar':'b-azul','igual':'b-cinza','erro':'b-vermelho'}[r.acao] }}">{{ {'novo':'novo','atualizar':'atualizar','igual':'sem mudança','erro':'erro'}[r.acao] }}</span></td>
+      <td class="sutil">{{ r.avisos|join(' · ') }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% if total_itens > itens|length %}<div class="card-corpo sutil">Mostrando as primeiras {{ itens|length }} linhas de {{ total_itens }}. A gravação inclui todas.</div>{% endif %}
+</div>
+{% endblock %}
+{% block scripts %}<script>const f = document.getElementById('form-conf'); f && f.addEventListener('submit', () => { const b = f.querySelector('button'); b.disabled = true; b.textContent = 'Gravando…'; });</script>{% endblock %}

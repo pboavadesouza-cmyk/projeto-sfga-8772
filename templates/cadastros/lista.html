@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic, paginacao, vazio %}
+{% block titulo %}{{ cfg.titulo }}{% endblock %}
+{% block conteudo %}
+<div class="cabecalho">
+  <div><h1>{{ cfg.titulo }}</h1><p>{{ cfg.descricao }}</p></div>
+  <div class="acoes">
+    {% if ent in ('clientes', 'fornecedores') %}<a class="btn" href="{{ url_for('impcad.importar', ent=ent) }}">{{ ic('upload','sm') }} Importar planilha</a>{% endif %}
+    <a class="btn" href="{{ url_for('cad.exportar', ent=ent, q=termo, status=status) }}">{{ ic('download','sm') }} Exportar planilha</a>
+    <a class="btn prim" href="{{ url_for('cad.editar', ent=ent) }}">{{ ic('plus','sm') }} Novo {{ cfg.singular }}</a>
+  </div>
+</div>
+<div class="card">
+  <form class="filtros" method="get">
+    <div class="busca">{{ ic('search','sm') }}<input class="inp" name="q" value="{{ termo }}" placeholder="Buscar {{ cfg.titulo|lower }}…" autofocus></div>
+    {% if not cfg.sem_status %}
+    <div class="seg">
+      {% for k, r in [('ativos','Ativos'),('inativos','Inativos'),('todos','Todos')] %}
+      <a href="?{{ {'q': termo, 'status': k}|urlencode }}" class="{{ 'sel' if status == k }}">{{ r }}</a>
+      {% endfor %}
+    </div>
+    <input type="hidden" name="status" value="{{ status }}">
+    {% endif %}
+  </form>
+  {% if linhas %}
+  <div class="tabela-env"><table class="tab">
+    <thead><tr>{% for c, r, f in cfg.colunas %}<th>{{ r }}</th>{% endfor %}{% if not cfg.sem_status %}<th></th>{% endif %}</tr></thead>
+    <tbody>
+    {% for l in linhas %}
+    <tr class="clicavel" data-href="{{ url_for('cad.editar', ent=ent, id=l.id) }}">
+      {% for c, r, f in cfg.colunas %}
+      <td class="{{ 'tit' if loop.first }}">{{ FORMATOS[f](l[c]) if f else (l[c] or '—') }}{% if loop.first and l.fantasia is defined and l.fantasia and l.fantasia != l[c] %}<div class="sutil">{{ l.fantasia }}</div>{% endif %}</td>
+      {% endfor %}
+      {% if not cfg.sem_status %}<td class="direita">{% if not l.ativo %}<span class="badge b-cinza">Inativo</span>{% endif %}</td>{% endif %}
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {{ paginacao(pagina, paginas, total) }}
+  {% elif termo %}
+  {{ vazio('search', 'Nada encontrado', 'Nenhum registro corresponde a "' ~ termo ~ '".') }}
+  {% else %}
+  {% if ent in ('clientes', 'fornecedores') %}
+  {{ vazio(cfg.icone, 'Nenhum ' ~ cfg.singular ~ ' cadastrado', 'Cadastre o primeiro ou traga a sua base inteira de uma planilha.', url_for('impcad.importar', ent=ent), 'Importar planilha') }}
+  {% else %}
+  {{ vazio(cfg.icone, 'Nenhum ' ~ cfg.singular ~ ' cadastrado', 'Comece cadastrando o primeiro.', url_for('cad.editar', ent=ent), 'Novo ' ~ cfg.singular) }}
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

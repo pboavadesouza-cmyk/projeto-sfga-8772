@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic, chip %}
+{% block titulo %}{{ produto.descricao if produto and produto.descricao else 'Novo produto' }}{% endblock %}
+{% block conteudo %}
+{% macro v(campo, padrao='') -%}{{ form.get(campo, padrao) if form else ((produto[campo] if produto and produto[campo] is not none else padrao)) }}{%- endmacro %}
+<div class="migalha"><a href="{{ url_for('prod.lista') }}">Produtos</a> {{ ic('right','sm') }} {{ 'Editar' if produto and produto.id else 'Novo' }}</div>
+<div class="cabecalho">
+  <div><h1>{{ produto.descricao if produto and produto.descricao else 'Novo produto' }}</h1>{% if produto and produto.codigo %}<p>Código {{ produto.codigo }}</p>{% endif %}</div>
+</div>
+<form method="post" autocomplete="off" id="form-produto">
+  <input type="hidden" name="_csrf" value="{{ csrf }}">
+  <div class="grade g-lado">
+    <div>
+      <div class="card card-corpo">
+        <h2 style="margin-bottom:14px">Dados gerais</h2>
+        <div class="form-grade">
+          <div class="campo l-1"><label class="rot">Código <span style="color:var(--erro)">*</span></label><input class="inp" name="codigo" value="{{ v('codigo') }}" required {{ 'readonly' if not pode_editar }}></div>
+          <div class="campo l-3"><label class="rot">Descrição <span style="color:var(--erro)">*</span></label><input class="inp" name="descricao" value="{{ v('descricao') }}" required {{ 'autofocus' if not produto }} {{ 'readonly' if not pode_editar }}></div>
+          <div class="campo l-1"><label class="rot">Grupo</label><select class="inp" name="grupo_id"><option value="">—</option>{% for gr in grupos %}<option value="{{ gr.id }}" {{ 'selected' if v('grupo_id')|string == gr.id|string }}>{{ gr.nome }}</option>{% endfor %}</select></div>
+          <div class="campo l-1"><label class="rot">Marca</label><input class="inp" name="marca" value="{{ v('marca') }}"></div>
+          <div class="campo l-1"><label class="rot">Unidade</label><select class="inp" name="unidade">{% for u in unidades %}<option {{ 'selected' if v('unidade','UN') == u }}>{{ u }}</option>{% endfor %}</select></div>
+          <div class="campo l-1"><label class="rot">NCM</label><input class="inp" name="ncm" value="{{ v('ncm') }}" inputmode="numeric" maxlength="10" placeholder="8 dígitos"></div>
+          <div class="campo l-1"><label class="rot">CEST</label><input class="inp" name="cest" value="{{ v('cest') }}" inputmode="numeric" maxlength="9" placeholder="7 dígitos"></div>
+          <div class="campo l-2"><label class="rot">Origem da mercadoria</label><select class="inp" name="origem">{% for k, r in ORIGENS.items() %}<option value="{{ k }}" {{ 'selected' if v('origem', 0)|string == k|string }}>{{ r }}</option>{% endfor %}</select></div>
+          <div class="campo l-1"><label class="rot">Código de barras (EAN)</label><input class="inp" name="ean" value="{{ v('ean') }}" inputmode="numeric"></div>
+          <div class="campo l-4"><label class="rot">Observações</label><input class="inp" name="obs" value="{{ v('obs') }}"></div>
+          <div class="campo l-1"><label class="rot">Peso (kg)</label><input class="inp num" name="peso" inputmode="decimal" placeholder="0,000" value="{{ form.get('peso') if form else ((produto.peso_g|num_input) if produto and produto.peso_g else '') }}"></div>
+          <div class="campo l-1"><label class="rot">Comprimento (cm)</label><input class="inp num" name="comp" inputmode="decimal" value="{{ form.get('comp') if form else (((produto.comp_mm * 100)|num_input) if produto and produto.comp_mm else '') }}"></div>
+          <div class="campo l-1"><label class="rot">Largura (cm)</label><input class="inp num" name="larg" inputmode="decimal" value="{{ form.get('larg') if form else (((produto.larg_mm * 100)|num_input) if produto and produto.larg_mm else '') }}"></div>
+          <div class="campo l-1"><label class="rot">Altura (cm)</label><input class="inp num" name="alt" inputmode="decimal" value="{{ form.get('alt') if form else (((produto.alt_mm * 100)|num_input) if produto and produto.alt_mm else '') }}"></div>
+        </div>
+      </div>
+
+      <div class="card card-corpo">
+        <h2>Empresas onde o produto existe</h2>
+        <p class="sutil" style="margin:4px 0 16px">Cada empresa tem o próprio estoque, preço e tributação. Isso mantém o inventário de cada CNPJ separado.</p>
+        {% for e in empresas %}
+        {% set pe = vinculos.get(e.id) %}
+        {% set pref = 'e' ~ e.id ~ '_' %}
+        {% if form %}{% set ligado = form.get(pref ~ 'ativo') == '1' %}{% else %}{% set ligado = pe and pe.ativo %}{% endif %}
+        <div class="emp-bloco {{ 'on' if ligado }}" style="--c:{{ e.cor }}">
+          <label class="emp-bloco-cab check">
+            <input type="checkbox" name="{{ pref }}ativo" value="1" {{ 'checked' if ligado }} onchange="this.closest('.emp-bloco').classList.toggle('on', this.checked)">
+            {{ chip(e.sigla, e.cor) }} <span>{{ e.razao }}</span>
+            {% if pe %}<span class="estoque-num"><span class="sutil">Estoque</span><br><b>{{ pe.estoque|num }}</b></span>{% endif %}
+          </label>
+          <div class="emp-bloco-corpo">
+            <div class="form-grade">
+              <div class="campo l-1"><label class="rot">Preço de venda</label><input class="inp num" name="{{ pref }}preco" inputmode="decimal" value="{{ form.get(pref ~ 'preco') if form else ((pe.preco|moeda(false)) if pe else '') }}" placeholder="0,00"></div>
+              <div class="campo l-1"><label class="rot">Custo</label><input class="inp num" name="{{ pref }}custo" inputmode="decimal" value="{{ form.get(pref ~ 'custo') if form else ((pe.custo|moeda(false)) if pe else '') }}" placeholder="0,00"></div>
+              <div class="campo l-1"><label class="rot">Estoque mínimo</label><input class="inp num" name="{{ pref }}estoque_min" inputmode="decimal" value="{{ form.get(pref ~ 'estoque_min') if form else ((pe.estoque_min|num_input) if pe else '') }}"></div>
+              <div class="campo l-1"><label class="rot">Margem</label><input class="inp num" readonly value="{% if pe and pe.custo and pe.preco %}{{ ((pe.preco - pe.custo) / pe.preco * 100)|round(1) }}%{% else %}—{% endif %}"></div>
+              <div class="campo l-1"><label class="rot">CFOP</label><input class="inp" name="{{ pref }}cfop" value="{{ form.get(pref ~ 'cfop') if form else (pe.cfop if pe and pe.cfop else '5102') }}" maxlength="4"></div>
+              <div class="campo l-1"><label class="rot">CST / CSOSN</label><input class="inp" name="{{ pref }}cst" value="{{ form.get(pref ~ 'cst') if form else (pe.cst if pe and pe.cst else '') }}" maxlength="4"></div>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% if pode_editar %}
+      <div class="form-rodape" style="border:0">
+        <a class="btn fantasma" href="{{ url_for('prod.lista') }}">Voltar</a>
+        {% if not (produto and produto.id) %}<button class="btn" type="submit" name="_depois" value="novo">Salvar e cadastrar outro</button>{% endif %}
+        <button class="btn prim" type="submit">Salvar produto</button>
+      </div>
+      {% endif %}
+    </div>
+
+    <div id="estoque">
+      {% if produto and produto.id %}
+      <div class="card" id="fotos">
+        <div class="card-cab"><h2>{{ ic('layers') }} Fotos</h2><span class="sutil">{{ fotos|length }}</span></div>
+        <div class="card-corpo">
+          {% if fotos %}
+          <div class="galeria">
+            {% for f in fotos %}
+            <div class="foto {{ 'principal' if loop.first }}">
+              <a href="{{ url_for('fotos.arquivo', nome=f.arquivo) }}" target="_blank"><img src="{{ foto_mini(f.arquivo) }}" alt="" loading="lazy"></a>
+              {% if loop.first %}<span class="selo">Principal</span>{% endif %}
+              {% if pode_editar %}
+              <div class="foto-acoes">
+                {% if not loop.first %}<button class="btn sm" type="submit" form="fp-{{ f.id }}" title="Tornar principal">★</button>{% endif %}
+                <button class="btn sm perigo" type="submit" form="fx-{{ f.id }}" title="Remover">{{ ic('trash','sm') }}</button>
+              </div>
+              {% endif %}
+            </div>
+            {% endfor %}
+          </div>
+          {% else %}<p class="sutil" style="margin-top:0">Nenhuma foto ainda.</p>{% endif %}
+          {% if pode_editar %}
+          <label class="btn" style="margin-top:12px;width:100%;cursor:pointer">{{ ic('plus','sm') }} Adicionar fotos<input type="file" name="fotos" form="form-fotos" accept="image/*" multiple hidden onchange="this.form.submit()"></label>
+          {% endif %}
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-cab"><h2>Estoque por empresa</h2>{% if pode('estoque') %}<button class="btn sm" type="button" data-abrir="modal-estoque">Ajustar</button>{% endif %}</div>
+        <div class="card-corpo">
+          <ul class="lista-simples">
+            {% for e in empresas %}{% set pe = vinculos.get(e.id) %}
+            <li>{{ chip(e.sigla, e.cor) }}<span style="flex:1" class="sutil">{% if not pe or not pe.ativo %}não existe nesta empresa{% elif pe.estoque < pe.estoque_min %}<span style="color:var(--aviso)">abaixo do mínimo</span>{% endif %}</span><b class="num">{{ (pe.estoque|num) if pe and pe.ativo else '—' }}</b></li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-cab"><h2>Movimentações</h2></div>
+        <div class="card-corpo">
+          {% if movimentos %}
+          <ul class="lista-simples">
+            {% for m in movimentos %}
+            <li style="align-items:flex-start">{{ chip(m.sigla, m.cor) }}
+              <div style="flex:1"><div>{{ m.referencia or m.tipo }}</div><div class="sutil">{{ m.data|data }}{% if m.usuario %} · {{ m.usuario }}{% endif %}{% if m.obs %} · {{ m.obs }}{% endif %}</div></div>
+              <b class="num" style="color:{{ 'var(--ok)' if m.qtd > 0 else 'var(--erro)' }}">{{ '+' if m.qtd > 0 }}{{ m.qtd|num }}</b>
+            </li>
+            {% endfor %}
+          </ul>
+          {% else %}<p class="sutil">Nenhuma movimentação ainda.</p>{% endif %}
+        </div>
+      </div>
+      {% else %}
+      <div class="aviso-box">{{ ic('info','sm') }}<div>O estoque começa zerado. Depois de salvar, use <b>Ajustar</b> para lançar o saldo inicial de cada empresa.</div></div>
+      {% endif %}
+    </div>
+  </div>
+</form>
+
+{% if produto and produto.id and pode_editar %}
+<form id="form-fotos" method="post" enctype="multipart/form-data" action="{{ url_for('prod.enviar_fotos', id=produto.id) }}"><input type="hidden" name="_csrf" value="{{ csrf }}"></form>
+{% for f in fotos %}
+<form id="fp-{{ f.id }}" method="post" action="{{ url_for('prod.acao_foto', id=produto.id, fid=f.id, acao='principal') }}"><input type="hidden" name="_csrf" value="{{ csrf }}"></form>
+<form id="fx-{{ f.id }}" method="post" action="{{ url_for('prod.acao_foto', id=produto.id, fid=f.id, acao='excluir') }}" data-confirma="Remover esta foto?"><input type="hidden" name="_csrf" value="{{ csrf }}"></form>
+{% endfor %}
+{% endif %}
+{% if produto and produto.id and pode('estoque') %}
+<div class="sobreposicao" id="modal-estoque">
+  <form class="modal" method="post" action="{{ url_for('prod.ajustar_estoque', id=produto.id) }}">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <div class="modal-cab"><h2>Ajustar estoque</h2><button class="btn fantasma sm" type="button" data-fechar>Fechar</button></div>
+    <div class="modal-corpo form-grade">
+      <div class="campo l-2"><label class="rot">Empresa</label><select class="inp" name="empresa_id">{% for e in empresas %}{% set pe = vinculos.get(e.id) %}{% if pe and pe.ativo %}<option value="{{ e.id }}">{{ e.sigla }} · saldo {{ pe.estoque|num }}</option>{% endif %}{% endfor %}</select></div>
+      <div class="campo l-2"><label class="rot">Tipo</label><select class="inp" name="tipo"><option value="entrada">Entrada (soma)</option><option value="saida">Saída (subtrai)</option><option value="inventario">Inventário (saldo contado)</option></select></div>
+      <div class="campo l-2"><label class="rot">Quantidade</label><input class="inp num" name="qtd" inputmode="decimal" required></div>
+      <div class="campo l-2"><label class="rot">Motivo</label><input class="inp" name="obs" required placeholder="Ex.: saldo inicial, contagem, avaria"></div>
+      <div class="l-4 aviso-box amarelo">{{ ic('info','sm') }}<div>O ajuste vale só para a empresa escolhida. Transferência entre CNPJs precisa de nota fiscal.</div></div>
+    </div>
+    <div class="form-rodape" style="margin:0;padding:14px 18px"><button class="btn prim" type="submit">Lançar ajuste</button></div>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

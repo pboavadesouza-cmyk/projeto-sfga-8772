@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic, chip, status_badge %}
+{% block titulo %}{{ c.fantasia or c.nome }}{% endblock %}
+{% block conteudo %}
+<div class="migalha"><a href="{{ url_for('cad.lista', ent='clientes') }}">Clientes</a> {{ ic('right','sm') }} Ficha</div>
+<div class="cabecalho">
+  <div>
+    <h1>{{ c.fantasia or c.nome }}</h1>
+    <p>{% if c.fantasia and c.fantasia != c.nome %}{{ c.nome }} · {% endif %}{{ c.doc|doc or 'Sem documento' }}{% if c.cidade %} · {{ c.cidade }}/{{ c.uf }}{% endif %}</p>
+  </div>
+  <div class="acoes">
+    <a class="btn" href="{{ url_for('cad.editar', ent='clientes', id=c.id) }}">{{ ic('users','sm') }} {{ 'Editar cadastro' if pode_alterar else 'Ver cadastro' }}</a>
+    {% if pode('orcamentos') %}
+    <form method="post" action="{{ url_for('orc.novo') }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="cliente_id" value="{{ c.id }}"><button class="btn prim" type="submit">{{ ic('plus','sm') }} Novo orçamento</button></form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grade g-4" style="margin-bottom:18px">
+  <div class="card kpi"><div><div class="rot">Responsável</div><div class="val" style="font-size:19px">{{ c.responsavel or 'Sem responsável' }}</div><div class="det">{{ 'Venda e comissão ficam com ele' if c.responsavel else 'Entra na carteira de quem faturar primeiro' }}</div></div></div>
+  <div class="card kpi"><div><div class="rot">Total comprado</div><div class="val">{{ resumo.total|moeda }}</div><div class="det">{{ resumo.qtd }} venda{{ 's' if resumo.qtd != 1 }}</div></div></div>
+  <div class="card kpi"><div><div class="rot">Última compra</div><div class="val" style="font-size:19px">{{ resumo.ultima|data if resumo.ultima else 'Nunca comprou' }}</div><div class="det">{% if dias_sem is not none %}{{ 'há ' ~ dias_sem ~ ' dias' }}{% if dias_sem >= 90 %} · <span style="color:var(--aviso)">em reativação</span>{% endif %}{% endif %}</div></div></div>
+  <div class="card kpi"><div><div class="rot">Contato</div><div class="val" style="font-size:17px">{{ c.whatsapp or c.telefone or '—' }}</div><div class="det">{{ c.email or '' }}</div></div></div>
+</div>
+
+<div class="grade g-lado">
+  <div>
+    <div class="card card-corpo">
+      <h2 style="margin-bottom:12px">Registrar contato</h2>
+      <form method="post" action="{{ url_for('crm.novo_contato', id=c.id) }}">
+        <input type="hidden" name="_csrf" value="{{ csrf }}">
+        <div class="tipos-contato">
+          {% for k, t in TIPOS.items() %}
+          <label><input type="radio" name="tipo" value="{{ k }}" {{ 'checked' if loop.first }}><span>{{ ic(t[1],'sm') }} {{ t[0] }}</span></label>
+          {% endfor %}
+        </div>
+        <textarea class="inp" name="texto" rows="3" required placeholder="O que foi conversado com o cliente?" style="margin-top:12px"></textarea>
+        <div class="form-grade" style="margin-top:12px">
+          {% if abertos %}
+          <div class="campo l-2"><label class="rot">Sobre o orçamento</label><select class="inp" name="orcamento_id"><option value="">Nenhum em especial</option>{% for o in abertos %}<option value="{{ o.id }}">nº {{ o.numero }} · {{ o.total|moeda }}</option>{% endfor %}</select></div>
+          {% endif %}
+          <div class="campo l-1"><label class="rot">Retornar em</label><input class="inp" type="date" name="retorno"></div>
+          <div class="campo {{ 'l-1' if abertos else 'l-3' }}"><label class="rot">Lembrete</label><input class="inp" name="texto_retorno" placeholder="Opcional"></div>
+        </div>
+        <div class="form-rodape"><button class="btn prim" type="submit">{{ ic('check','sm') }} Salvar contato</button></div>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-cab"><h2>{{ ic('clock') }} Histórico</h2></div>
+      <div class="card-corpo">
+        {% if eventos %}
+        <ol class="linha-tempo">
+          {% for e in eventos %}
+          <li>
+            <span class="ic-redondo c-{{ e.cor }}">{{ ic(e.icone,'sm') }}</span>
+            <div class="lt-corpo">
+              <div class="lt-topo"><b>{% if e.link %}<a href="{{ e.link }}">{{ e.titulo }}</a>{% else %}{{ e.titulo }}{% endif %}</b>{% if e.valor is defined and e.valor is not none %}<span class="num">{{ e.valor|moeda }}</span>{% endif %}</div>
+              {% if e.texto %}<div class="lt-texto">{{ e.texto }}</div>{% endif %}
+              <div class="sutil">{{ e.data|data }}{% if e.quem %} · {{ e.quem }}{% endif %}</div>
+            </div>
+          </li>
+          {% endfor %}
+        </ol>
+        {% else %}<p class="sutil">Nenhum registro ainda. Os contatos, orçamentos e vendas deste cliente aparecem aqui.</p>{% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="card">
+      <div class="card-cab"><h2>{{ ic('bell') }} Retornos agendados</h2></div>
+      <div class="card-corpo">
+        {% if pendentes %}
+        <ul class="lista-simples">
+          {% for l in pendentes %}
+          <li>
+            <div style="flex:1;min-width:0"><div class="{{ 'atrasado' if l.data < HOJE }}">{{ l.data|data }}{% if l.origem == 'automatico' %} · <span class="badge b-amarelo">automático</span>{% endif %}</div><div class="sutil">{{ l.texto }}</div></div>
+            <form method="post" action="{{ url_for('crm.concluir', id=l.id) }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="voltar" value="{{ url_for('crm.ficha', id=c.id) }}"><button class="btn sm" type="submit" title="Marcar como feito">{{ ic('check','sm') }}</button></form>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}<p class="sutil">Nenhum retorno pendente.</p>{% endif %}
+        <form method="post" action="{{ url_for('crm.novo_retorno', id=c.id) }}" style="margin-top:14px;display:grid;gap:8px">
+          <input type="hidden" name="_csrf" value="{{ csrf }}">
+          <input class="inp" type="date" name="data" value="{{ HOJE_MAIS }}" required>
+          <input class="inp" name="texto" placeholder="Ex.: confirmar se recebeu o orçamento">
+          <button class="btn" type="submit">{{ ic('plus','sm') }} Agendar retorno</button>
+        </form>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-cab"><h2>{{ ic('doc') }} Orçamentos em aberto</h2></div>
+      <div class="card-corpo">
+        {% if abertos %}
+        <ul class="lista-simples">{% for o in abertos %}<li><a href="{{ url_for('orc.editar', id=o.id) }}" style="flex:1">nº {{ o.numero }}</a><span class="sutil">{{ o.criado_em|data }}</span><b class="num">{{ o.total|moeda }}</b></li>{% endfor %}</ul>
+        {% else %}<p class="sutil">Nenhum orçamento em aberto.</p>{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

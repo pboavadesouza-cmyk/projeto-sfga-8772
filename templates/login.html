@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block titulo %}Entrar{% endblock %}
+{% block pagina %}
+<div class="login-pagina">
+  <section class="login-arte">
+    <span class="hud-canto a"></span><span class="hud-canto b"></span>
+    <div class="marca"><div class="marca-txt"><b style="font-size:22px">{{ NOME_SISTEMA|marca }}</b><span>{{ SUBTITULO }}</span></div></div>
+    <div>
+      <div class="eyebrow" style="color:#8aa1bb"><span class="barras"><i></i><i></i></span>Acesso ao sistema</div>
+      <h2>Várias empresas.<br><em>Um só lugar</em> para vender.</h2>
+      <p>Consulte o estoque de todas as empresas no mesmo orçamento. Na hora de faturar, cada CNPJ fica com a sua parte.</p>
+    </div>
+    <div class="empresas-l"><span>Orçamentos</span><span>Estoque por CNPJ</span><span>Comissões</span><span>Relatórios</span></div>
+  </section>
+  <section class="login-form">
+    <form class="login-caixa" method="post">
+      <h1>Entrar no <span class="destaque">sistema</span></h1>
+      <p class="muted" style="margin:0 0 24px">Use o usuário e a senha cadastrados para você.</p>
+      <div class="campo" style="margin-bottom:14px"><label class="rot" for="login">Usuário</label><input class="inp" id="login" name="login" autocomplete="username" autofocus required></div>
+      <div class="campo" style="margin-bottom:20px"><label class="rot" for="senha">Senha</label><input class="inp" id="senha" name="senha" type="password" autocomplete="current-password" required></div>
+      <button class="btn prim" style="width:100%;height:42px" type="submit">Entrar</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

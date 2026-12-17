@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic, chip, vazio %}
+{% block titulo %}Comissões{% endblock %}
+{% block conteudo %}
+<div class="cabecalho">
+  <div><h1>Comissões</h1><p>Calculadas sobre as vendas faturadas, com o percentual do vendedor no momento da venda.</p></div>
+  <div class="acoes"><a class="btn" href="?{{ dict(request.args.to_dict(), exportar=1)|urlencode }}">{{ ic('download','sm') }} Excel</a></div>
+</div>
+<div class="card">
+  <form class="filtros" method="get">
+    <select class="inp" name="vendedor" onchange="this.form.submit()"><option value="">Todos os vendedores</option>{% for v in vendedores %}<option value="{{ v.id }}" {{ 'selected' if vendedor_id == v.id }}>{{ v.nome }}</option>{% endfor %}</select>
+    <input class="inp" type="date" name="de" value="{{ de }}" onchange="this.form.submit()">
+    <input class="inp" type="date" name="ate" value="{{ ate }}" onchange="this.form.submit()">
+    <span style="margin-left:auto" class="muted">Comissão total: <b class="num" style="color:var(--txt)">{{ total|moeda }}</b></span>
+  </form>
+  {% if resumo %}
+  <div class="tabela-env"><table class="tab">
+    <thead><tr><th>Vendedor</th><th>Por empresa</th><th class="direita">Vendas</th><th class="direita">Vendido</th><th class="direita">Comissão</th></tr></thead>
+    <tbody>
+    {% for r in resumo %}
+    <tr>
+      <td class="tit">{{ r.nome }}</td>
+      <td><div style="display:flex;gap:4px;flex-wrap:wrap">{% for p in por_emp.get(r.id, []) %}{{ chip(p.sigla, p.cor, p.comissao|moeda) }}{% endfor %}</div></td>
+      <td class="direita num">{{ r.vendas }}</td>
+      <td class="direita num">{{ r.total|moeda }}</td>
+      <td class="direita num"><b>{{ r.comissao|moeda }}</b></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}{{ vazio('percent', 'Sem comissões no período', 'As comissões aparecem quando há vendas faturadas.') }}{% endif %}
+</div>
+{% if detalhe %}
+<div class="card">
+  <div class="card-cab"><h2>Detalhamento</h2></div>
+  <div class="tabela-env" style="margin-top:12px"><table class="tab">
+    <thead><tr><th>Vendedor</th><th>Data</th><th>Empresa</th><th>Venda</th><th>Cliente</th><th class="direita">Total</th><th class="direita">%</th><th class="direita">Comissão</th></tr></thead>
+    <tbody>{% for d in detalhe %}<tr class="clicavel" data-href="{{ url_for('orc.venda', id=d.id) }}"><td>{{ d.vendedor or '—' }}</td><td class="muted nowrap">{{ d.data|data }}</td><td>{{ chip(d.sigla, d.cor) }}</td><td class="num">nº {{ d.numero }}</td><td>{{ d.cliente or '—' }}</td><td class="direita num">{{ d.total|moeda }}</td><td class="direita num">{{ d.comissao_bp|pct }}</td><td class="direita num"><b>{{ d.comissao|moeda }}</b></td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endif %}
+{% endblock %}

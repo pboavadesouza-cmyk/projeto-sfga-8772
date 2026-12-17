@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic, vazio %}
+{% block titulo %}Vendas por período{% endblock %}
+{% block conteudo %}
+<div class="cabecalho">
+  <div><h1>Vendas por <span class="destaque">período</span></h1><p>Desempenho das vendas faturadas, por empresa e com curva ABC.</p></div>
+  <div class="acoes"><a class="btn" href="?{{ dict(request.args.to_dict(), exportar=1)|urlencode }}">{{ ic('download','sm') }} Exportar Excel</a></div>
+</div>
+
+<div class="card" style="margin-bottom:18px">
+  <form class="filtros" method="get" style="border-bottom:0">
+    <div class="seg">
+      {% for k, r in [('7d','7D'),('30d','30D'),('90d','90D'),('1a','1A')] %}
+      <a href="?{{ {'periodo': k, 'por': por, 'empresa': empresa_id or ''}|urlencode }}" class="{{ 'sel' if periodo_sel == k }}">{{ r }}</a>
+      {% endfor %}
+    </div>
+    <input class="inp" type="date" name="de" value="{{ de }}" onchange="this.form.submit()" title="De">
+    <input class="inp" type="date" name="ate" value="{{ ate }}" onchange="this.form.submit()" title="Até">
+    <select class="inp" name="empresa" onchange="this.form.submit()"><option value="">Todas as empresas</option>{% for e in EMPRESAS %}<option value="{{ e.id }}" {{ 'selected' if empresa_id == e.id }}>{{ e.sigla }}</option>{% endfor %}</select>
+    <input type="hidden" name="por" value="{{ por }}">
+    <span class="sutil" style="margin-left:auto">{{ de|data }} a {{ ate|data }}</span>
+  </form>
+</div>
+
+<div class="grade g-4">
+  <div class="card kpi" style="--c:var(--acento)"><span class="ic-k">{{ ic('dollar','xl') }}</span><div><div class="rot">Faturado no período</div><div class="val">{{ total|moeda }}</div></div></div>
+  <div class="card kpi" style="--c:var(--magenta)"><span class="ic-k">{{ ic('receipt','xl') }}</span><div><div class="rot">Vendas</div><div class="val">{{ qtd_vendas }}</div><div class="det">uma por CNPJ faturado</div></div></div>
+  <div class="card kpi" style="--c:var(--laranja)"><span class="ic-k">{{ ic('cart','xl') }}</span><div><div class="rot">Ticket médio</div><div class="val">{{ ticket|moeda }}</div></div></div>
+  <div class="card kpi" style="--c:var(--verde)"><span class="ic-k">{{ ic('chart','xl') }}</span><div><div class="rot">Média por dia</div><div class="val">{{ media_dia|moeda }}</div></div></div>
+</div>
+
+<div class="grade g-lado" style="margin-top:18px">
+  <div class="card">
+    <div class="card-cab"><h2>{{ ic('chart') }} Desempenho {{ 'mensal' if serie.mensal else 'diário' }}</h2><span class="riscos"><i></i><i></i><i></i><i></i></span></div>
+    <div class="card-corpo"><div class="grafico-area" id="grafico"><div class="dica" id="dica"></div></div></div>
+  </div>
+  <div class="card">
+    <div class="card-cab"><h2>{{ ic('donut') }} Vendas por empresa</h2></div>
+    <div class="card-corpo">
+      {% set soma = por_emp|sum(attribute='total') %}
+      {% if soma %}
+      <div class="rosca">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <circle cx="60" cy="60" r="44" fill="none" stroke="var(--bg-2)" stroke-width="18"/>
+          {% set ns = namespace(acum=0) %}
+          {% for e in por_emp if e.total %}
+          {% set frac = e.total / soma %}
+          <circle class="seg-r" cx="60" cy="60" r="44" style="color:{{ e.cor }}" stroke="{{ e.cor }}"
+            stroke-dasharray="{{ (frac * 276.46 - (1.5 if por_emp|selectattr('total')|list|length > 1 else 0))|round(2) }} 276.46"
+            stroke-dashoffset="{{ (-ns.acum * 276.46)|round(2) }}" transform="rotate(-90 60 60)"/>
+          {% set ns.acum = ns.acum + frac %}
+          {% endfor %}
+        </svg>
+        <div class="legenda-r">
+          {% for e in por_emp %}<div style="--c:{{ e.cor }}"><i></i>{{ e.sigla }}<b>{{ ((e.total / soma * 100) if soma else 0)|round(1) }}%</b></div>{% endfor %}
+        </div>
+      </div>
+      <ul class="lista-simples" style="margin-top:14px">
+        {% for e in por_emp %}<li><span style="flex:1" class="muted">{{ e.fantasia or e.sigla }}</span><span class="sutil">{{ e.qtd }} vendas</span><b class="num">{{ e.total|moeda }}</b></li>{% endfor %}
+      </ul>
+      {% else %}<p class="sutil">Sem vendas no período.</p>{% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="card" style="margin-top:18px">
+  <div class="card-cab"><h2>{{ ic('layers') }} Curva ABC</h2>
+    <div class="seg">{% for k, a in AGRUPAMENTOS.items() %}<a href="?{{ dict(request.args.to_dict(), por=k)|urlencode }}" class="{{ 'sel' if por == k }}">{{ a[0] }}</a>{% endfor %}</div>
+  </div>
+  {% if linhas %}
+  <div class="tabela-env" style="margin-top:14px"><table class="tab">
+    <thead><tr><th>{{ rotulo }}</th><th class="direita">Vendas</th><th class="direita">Quantidade</th><th class="direita">Total</th><th style="width:24%">Participação</th><th class="centro">ABC</th></tr></thead>
+    <tbody>
+    {% for l in linhas %}
+    <tr>
+      <td class="tit">{{ l.nome }}</td>
+      <td class="direita num">{{ l.vendas }}</td>
+      <td class="direita num">{{ l.qtd|num }}</td>
+      <td class="direita num"><b>{{ l.total|moeda }}</b></td>
+      <td><div style="display:flex;align-items:center;gap:10px"><div class="barra-h" style="flex:1;--c:{{ {'A':'var(--acento)','B':'var(--laranja)','C':'var(--txt-3)'}[l.classe] }}"><span style="width:{{ l.part * 100 }}%"></span></div><span class="sutil num" style="width:48px;text-align:right">{{ (l.part * 100)|round(1) }}%</span></div></td>
+      <td class="centro"><span class="badge {{ {'A':'b-azul','B':'b-amarelo','C':'b-cinza'}[l.classe] }}">{{ l.classe }}</span></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}{{ vazio('chart', 'Sem vendas no período', 'Escolha outro período ou empresa.') }}{% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const pontos = {{ serie.pontos|tojson }};
+  const box = document.getElementById('grafico');
+  const dica = document.getElementById('dica');
+  const ns = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, pai) { const e = document.createElementNS(ns, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (pai) pai.appendChild(e); return e; }
+  function teto(v) { if (v <= 0) return 100000; const p = Math.pow(10, Math.floor(Math.log10(v))); const n = v / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p; }
+  function curto(c) { const r = c / 100; return r >= 1e6 ? (r / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + 'M' : r >= 1e3 ? (r / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + 'k' : r.toLocaleString('pt-BR', { maximumFractionDigits: 0 }); }
+  function desenhar() {
+    box.querySelectorAll('svg').forEach(s => s.remove());
+    const W = box.clientWidth, H = box.clientHeight, m = { e: 48, d: 12, t: 14, b: 28 };
+    const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none' });
+    box.insertBefore(svg, dica);
+    const defs = el('defs', {}, svg);
+    const gr = el('linearGradient', { id: 'gArea', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+    const cor = getComputedStyle(document.documentElement).getPropertyValue('--acento').trim() || '#00e5ff';
+    el('stop', { offset: 0, 'stop-color': cor, 'stop-opacity': .38 }, gr);
+    el('stop', { offset: 1, 'stop-color': cor, 'stop-opacity': 0 }, gr);
+    const max = teto(Math.max(...pontos.map(p => p.v), 1));
+    const iw = W - m.e - m.d, ih = H - m.t - m.b;
+    const x = i => m.e + (pontos.length === 1 ? iw / 2 : i * iw / (pontos.length - 1));
+    const y = v => m.t + ih - v / max * ih;
+    for (let k = 0; k <= 4; k++) {
+      const v = max * k / 4, yy = y(v);
+      el('line', { x1: m.e, x2: W - m.d, y1: yy, y2: yy, class: 'linha-grade' }, svg);
+      el('text', { x: m.e - 8, y: yy + 4, 'text-anchor': 'end', class: 'eixo' }, svg).textContent = curto(v);
+    }
+    const passo = Math.max(1, Math.ceil(pontos.length / 7));
+    pontos.forEach((p, i) => { if (i % passo === 0 || i === pontos.length - 1) el('text', { x: x(i), y: H - 6, 'text-anchor': 'middle', class: 'eixo' }, svg).textContent = p.rot; });
+    let d = '';
+    pontos.forEach((p, i) => {
+      if (i === 0) { d = `M${x(0)},${y(p.v)}`; return; }
+      const x0 = x(i - 1), y0 = y(pontos[i - 1].v), x1 = x(i), y1 = y(p.v), cx = (x0 + x1) / 2;
+      d += ` C${cx},${y0} ${cx},${y1} ${x1},${y1}`;
+    });
+    el('path', { d: d + ` L${x(pontos.length - 1)},${m.t + ih} L${x(0)},${m.t + ih} Z`, fill: 'url(#gArea)' }, svg);
+    el('path', { d, class: 'linha' }, svg);
+    const guia = el('line', { y1: m.t, y2: m.t + ih, class: 'guia', visibility: 'hidden' }, svg);
+    const marca = el('circle', { r: 5, class: 'ponto', visibility: 'hidden' }, svg);
+    if (pontos.length <= 40) pontos.forEach((p, i) => el('circle', { cx: x(i), cy: y(p.v), r: 3.2, class: 'ponto' }, svg));
+    svg.addEventListener('mousemove', ev => {
+      const r = svg.getBoundingClientRect();
+      const px = (ev.clientX - r.left) * W / r.width;
+      let i = Math.round((px - m.e) / (iw / Math.max(pontos.length - 1, 1)));
+      i = Math.max(0, Math.min(pontos.length - 1, i));
+      const p = pontos[i];
+      guia.setAttribute('x1', x(i)); guia.setAttribute('x2', x(i)); guia.setAttribute('visibility', 'visible');
+      marca.setAttribute('cx', x(i)); marca.setAttribute('cy', y(p.v)); marca.setAttribute('visibility', 'visible');
+      dica.style.display = 'block';
+      dica.style.left = (x(i) / W * 100) + '%';
+      dica.style.top = (y(p.v) / H * 100) + '%';
+      dica.innerHTML = moeda(p.v) + '<small>' + escapar(p.rot) + '</small>';
+    });
+    svg.addEventListener('mouseleave', () => { guia.setAttribute('visibility', 'hidden'); marca.setAttribute('visibility', 'hidden'); dica.style.display = 'none'; });
+  }
+  desenhar();
+  window.addEventListener('resize', debounce(desenhar, 120));
+  new MutationObserver(desenhar).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tema'] });
+})();
+</script>
+{% endblock %}

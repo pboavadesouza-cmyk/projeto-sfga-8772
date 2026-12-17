@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic, chip %}
+{% block titulo %}Venda {{ v.sigla }} nº {{ v.numero }}{% endblock %}
+{% block conteudo %}
+<div class="migalha"><a href="{{ url_for('orc.vendas') }}">Vendas</a> {{ ic('right','sm') }} {{ v.sigla }} nº {{ v.numero }}</div>
+<div class="cabecalho">
+  <div>
+    <h1 style="display:flex;gap:12px;align-items:center">Venda nº {{ v.numero }} {{ chip(v.sigla, v.cor) }}{% if v.status == 'cancelada' %}<span class="badge b-vermelho">Cancelada</span>{% endif %}</h1>
+    <p>{{ v.razao }} · CNPJ {{ v.cnpj }}</p>
+  </div>
+  <div class="acoes">
+    {% if v.orcamento_id %}<a class="btn" href="{{ url_for('orc.editar', id=v.orcamento_id) }}">{{ ic('doc','sm') }} Orçamento nº {{ v.orcamento }}</a>{% endif %}
+    {% if v.status != 'cancelada' and pode('cancelar_vendas') %}<button class="btn perigo" type="button" data-abrir="modal-cancelar">Cancelar venda</button>{% endif %}
+  </div>
+</div>
+<div class="grade g-lado">
+  <div class="card">
+    <div class="tabela-env"><table class="tab">
+      <thead><tr><th>Produto</th><th class="direita">Qtd</th><th class="direita">Unitário</th><th class="direita">Desc.</th><th class="direita">Total</th></tr></thead>
+      <tbody>{% for i in itens %}<tr><td><span class="tit">{{ i.descricao }}</span><div class="sutil">{{ i.codigo }}</div></td><td class="direita num">{{ i.qtd|num }} {{ i.unidade }}</td><td class="direita num">{{ i.preco|moeda }}</td><td class="direita num">{{ i.desconto_bp|pct if i.desconto_bp else '—' }}</td><td class="direita num"><b>{{ i.total|moeda }}</b></td></tr>{% endfor %}</tbody>
+      <tfoot><tr><td colspan="4">Total</td><td class="direita num">{{ v.total|moeda }}</td></tr></tfoot>
+    </table></div>
+  </div>
+  <div class="card card-corpo">
+    <dl class="dados">
+      <dt>Cliente</dt><dd>{{ v.cliente or '—' }}{% if v.cliente_doc %}<div class="sutil">{{ v.cliente_doc|doc }}</div>{% endif %}</dd>
+      <dt>Vendedor</dt><dd>{{ v.vendedor or '—' }}</dd>
+      <dt>Condição</dt><dd>{{ v.condicao or '—' }}</dd>
+      <dt>Data</dt><dd>{{ v.data|data }}</dd>
+      <dt>Comissão</dt><dd class="num">{{ v.comissao|moeda }} ({{ v.comissao_bp|pct }})</dd>
+      <dt>Nota fiscal</dt><dd><span class="badge b-amarelo">Fase 3</span><div class="sutil">A emissão de NF-e entra com o módulo fiscal.</div></dd>
+    </dl>
+  </div>
+</div>
+{% if v.status != 'cancelada' %}
+<div class="sobreposicao" id="modal-cancelar">
+  <form class="modal" method="post" action="{{ url_for('orc.cancelar_venda', id=v.id) }}">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <div class="modal-cab"><h2>Cancelar venda nº {{ v.numero }}</h2><button class="btn fantasma sm" type="button" data-fechar>Fechar</button></div>
+    <div class="modal-corpo"><label class="rot">Motivo</label><input class="inp" name="motivo" required><p class="sutil">Os produtos voltam para o estoque da {{ v.sigla }}.</p></div>
+    <div class="form-rodape" style="margin:0;padding:14px 18px"><button class="btn perigo" type="submit">Cancelar venda</button></div>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

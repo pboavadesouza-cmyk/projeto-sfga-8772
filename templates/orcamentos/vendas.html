@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic, chip, vazio %}
+{% block titulo %}Vendas{% endblock %}
+{% block conteudo %}
+<div class="cabecalho">
+  <div><h1>Vendas</h1><p>Cada venda pertence a um CNPJ. Um orçamento com várias empresas gera uma venda para cada uma.</p></div>
+</div>
+<div class="card">
+  <form class="filtros" method="get">
+    <div class="seg">
+      <a href="?{{ {'de': de, 'ate': ate}|urlencode }}" class="{{ 'sel' if not empresa_id }}">Todas</a>
+      {% for e in EMPRESAS %}<a href="?{{ {'de': de, 'ate': ate, 'empresa': e.id}|urlencode }}" class="{{ 'sel' if empresa_id == e.id }}">{{ e.sigla }}</a>{% endfor %}
+    </div>
+    {% if empresa_id %}<input type="hidden" name="empresa" value="{{ empresa_id }}">{% endif %}
+    <input class="inp" type="date" name="de" value="{{ de }}" onchange="this.form.submit()">
+    <input class="inp" type="date" name="ate" value="{{ ate }}" onchange="this.form.submit()">
+    <span style="margin-left:auto" class="muted">Total no período: <b class="num" style="color:var(--txt)">{{ total|moeda }}</b></span>
+  </form>
+  {% if linhas %}
+  <div class="tabela-env"><table class="tab">
+    <thead><tr><th>Empresa</th><th>Venda</th><th>Cliente</th><th>Vendedor</th><th>Orçamento</th><th>Data</th><th class="direita">Total</th></tr></thead>
+    <tbody>
+    {% for v in linhas %}
+    <tr class="clicavel" data-href="{{ url_for('orc.venda', id=v.id) }}" style="{{ 'opacity:.55' if v.status == 'cancelada' }}">
+      <td>{{ chip(v.sigla, v.cor) }}</td>
+      <td class="tit num">nº {{ v.numero }}{% if v.status == 'cancelada' %} <span class="badge b-vermelho">Cancelada</span>{% endif %}</td>
+      <td>{{ v.cliente or '—' }}</td>
+      <td class="muted">{{ v.vendedor or '—' }}</td>
+      <td class="muted">{{ ('nº ' ~ v.orcamento) if v.orcamento else '—' }}</td>
+      <td class="muted nowrap">{{ v.data|data }}</td>
+      <td class="direita num"><b>{{ v.total|moeda }}</b></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}{{ vazio('receipt', 'Nenhuma venda no período', 'As vendas aparecem aqui quando um orçamento é faturado.') }}{% endif %}
+</div>
+{% endblock %}

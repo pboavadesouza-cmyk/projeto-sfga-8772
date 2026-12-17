@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block titulo %}Erro {{ codigo }}{% endblock %}
+{% block conteudo %}
+{% if usuario %}
+<div class="card"><div class="vazio" style="padding:70px 20px">
+  <div class="ic-vazio">{{ ic('alert','lg') }}</div>
+  <h3>{{ mensagem }}</h3>
+  <p class="sutil">Código {{ codigo }}</p>
+  <a class="btn" href="{{ url_for('painel.inicio') }}">Voltar ao painel</a>
+</div></div>
+{% endif %}
+{% endblock %}
+{% block pagina %}{% if usuario %}{{ super() }}{% else %}<div class="vazio" style="padding:80px 20px"><h3>{{ mensagem }}</h3><a class="btn" href="{{ url_for('login') }}">Entrar</a></div>{% endif %}{% endblock %}

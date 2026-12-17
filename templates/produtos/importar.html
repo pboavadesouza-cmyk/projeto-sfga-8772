@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic, chip %}
+{% block titulo %}Importar produtos{% endblock %}
+{% block conteudo %}
+<div class="migalha"><a href="{{ url_for('prod.lista') }}">Produtos</a> {{ ic('right','sm') }} Importar</div>
+<div class="cabecalho">
+  <div><h1>Importar <span class="destaque">produtos</span></h1><p>Cadastre vários produtos de uma vez a partir de uma planilha do Excel, com fotos, peso e medidas.</p></div>
+  <div class="acoes"><a class="btn" href="{{ url_for('imp.modelo') }}">{{ ic('download','sm') }} Baixar modelo de planilha</a></div>
+</div>
+<div class="grade g-lado">
+  <form class="card card-corpo" method="post" enctype="multipart/form-data" id="form-imp">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <div class="secao-titulo">1 · Planilha</div>
+    <input class="inp" type="file" name="arquivo" accept=".xlsx,.xlsm" required style="padding:7px 10px;height:auto">
+    <div class="ajuda">Colunas obrigatórias: Código, Descrição e Preço. As outras são opcionais.</div>
+
+    <div class="secao-titulo" style="margin-top:24px">2 · Empresas que vão ter esses produtos</div>
+    {% if empresas %}
+    <div style="display:flex;gap:16px;flex-wrap:wrap">
+      {% for e in empresas %}<label class="check"><input type="checkbox" name="empresas" value="{{ e.id }}" {{ 'checked' if empresas|length == 1 }}> {{ chip(e.sigla, e.cor) }} <span class="muted">{{ e.fantasia or e.razao }}</span></label>{% endfor %}
+    </div>
+    <div class="ajuda">O preço e o custo da planilha entram em cada empresa marcada. O estoque começa zerado.</div>
+    {% else %}
+    <div class="aviso-box amarelo">{{ ic('alert','sm') }}<div>Cadastre as empresas antes, em <a href="{{ url_for('conf.empresa') }}">Configurações › Empresas</a>.</div></div>
+    {% endif %}
+
+    <div class="secao-titulo" style="margin-top:24px">3 · Opções</div>
+    <div style="display:grid;gap:10px">
+      <label class="check"><input type="checkbox" name="atualizar" value="1" checked> Atualizar produtos que já existem com o mesmo código</label>
+      <label class="check"><input type="checkbox" name="fotos" value="1" checked> Baixar as fotos dos links da planilha</label>
+      <label class="check"><input type="checkbox" name="substituir" value="1"> Substituir fotos de produtos que já têm foto</label>
+    </div>
+    <div class="form-rodape">
+      <a class="btn fantasma" href="{{ url_for('prod.lista') }}">Cancelar</a>
+      <button class="btn prim" type="submit" {{ 'disabled' if not empresas }}>{{ ic('download','sm') }} Importar</button>
+    </div>
+    <div class="aviso-box" id="aguarde" style="display:none;margin-top:14px">{{ ic('clock','sm') }}<div>Importando e baixando as fotos. Pode levar alguns minutos; não feche esta página.</div></div>
+  </form>
+  <div class="card card-corpo">
+    <h2 style="margin-bottom:12px">Como preencher</h2>
+    <dl class="dados" style="grid-template-columns:120px 1fr">
+      <dt>Preço / custo</dt><dd>Em reais, com vírgula ou ponto (2,99).</dd>
+      <dt>Peso</dt><dd>Em quilos (0,007 = 7 g).</dd>
+      <dt>Medidas</dt><dd>Comprimento, largura e altura em centímetros.</dd>
+      <dt>Fotos</dt><dd>Links das imagens separados por <code>|</code>. A primeira vira a foto principal.</dd>
+      <dt>Grupo</dt><dd>Se não existir, é criado.</dd>
+      <dt>NCM</dt><dd>8 dígitos. Confira com o contador.</dd>
+    </dl>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script>document.getElementById('form-imp').addEventListener('submit', () => { document.getElementById('aguarde').style.display = 'flex'; });</script>{% endblock %}

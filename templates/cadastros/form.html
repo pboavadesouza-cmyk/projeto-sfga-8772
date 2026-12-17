@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic, chip %}
+{% block titulo %}{{ registro.nome if registro else 'Novo ' ~ cfg.singular }}{% endblock %}
+{% block conteudo %}
+<div class="migalha"><a href="{{ url_for('cad.lista', ent=ent) }}">{{ cfg.titulo }}</a> {{ ic('right','sm') }} {{ 'Editar' if registro else 'Novo' }}</div>
+<div class="cabecalho">
+  <div>
+    <h1>{{ registro.nome if registro else 'Novo ' ~ cfg.singular }}</h1>
+    {% if registro and registro.ativo is defined and not registro.ativo %}<p><span class="badge b-cinza">Inativo</span></p>{% endif %}
+  </div>
+  {% if registro %}
+  <div class="acoes">
+    {% if ent == 'clientes' and pode('crm') %}<a class="btn" href="{{ url_for('crm.ficha', id=registro.id) }}">{{ ic('clock','sm') }} Ficha e histórico</a>{% endif %}
+    {% if ent == 'clientes' and pode('orcamentos') %}
+    <form method="post" action="{{ url_for('orc.novo') }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="cliente_id" value="{{ registro.id }}"><button class="btn prim" type="submit">{{ ic('plus','sm') }} Orçamento para este cliente</button></form>
+    {% endif %}
+    {% if not cfg.sem_status and not bloqueado %}
+    <form method="post" action="{{ url_for('cad.alternar_status', ent=ent, id=registro.id) }}"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn {{ '' if not registro.ativo else 'perigo' }}" type="submit">{{ 'Reativar' if not registro.ativo else 'Inativar' }}</button></form>
+    {% elif cfg.sem_status %}
+    <form method="post" action="{{ url_for('cad.excluir', ent=ent, id=registro.id) }}" data-confirma="Excluir este registro?"><input type="hidden" name="_csrf" value="{{ csrf }}"><button class="btn perigo" type="submit">{{ ic('trash','sm') }} Excluir</button></form>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+<div class="grade {{ 'g-lado' if historico else '' }}">
+  <form class="card card-corpo" method="post" autocomplete="off">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    {% if ent == 'clientes' %}
+    {% if bloqueado %}<div class="aviso-box amarelo" style="margin-bottom:16px">{{ ic('key','sm') }}<div>Cliente da carteira de <b>{{ responsavel_atual.nome }}</b>. Só ele ou um administrador altera o cadastro. Você pode fazer orçamento normalmente: a venda fica com o responsável.</div></div>{% endif %}
+    <div class="form-grade" style="margin-bottom:16px">
+      <div class="campo l-2"><label class="rot" for="f-vendedor_id">Vendedor responsável</label>
+        {% if admin %}
+        <select class="inp" id="f-vendedor_id" name="vendedor_id"><option value="">Sem responsável</option>{% for v in vendedores %}<option value="{{ v.id }}" {{ 'selected' if registro and registro.vendedor_id == v.id }}>{{ v.nome }}</option>{% endfor %}</select>
+        <div class="ajuda">Só o administrador troca o responsável. A venda e a comissão ficam com ele.</div>
+        {% else %}
+        <input class="inp" value="{{ responsavel_atual.nome if responsavel_atual else ('Você' if not registro and usuario.vendedor_id else 'Sem responsável') }}" disabled>
+        <div class="ajuda">{{ 'Cliente novo entra na sua carteira.' if not registro and usuario.vendedor_id else 'Só o administrador troca o responsável.' }}</div>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+    <fieldset {{ 'disabled' if bloqueado }} style="border:0;padding:0;margin:0;min-width:0">
+    <div class="form-grade">
+      {% for c in cfg.campos %}
+      <div class="campo l-{{ c.largura or 2 }}">
+        <label class="rot" for="f-{{ c.nome }}">{{ c.rotulo }}{% if c.obrigatorio %} <span style="color:var(--erro)">*</span>{% endif %}</label>
+        {% set v = valores[c.nome] %}
+        {% if c.tipo == 'select' %}
+        <select class="inp" id="f-{{ c.nome }}" name="{{ c.nome }}">{% for k, r in c.opcoes %}<option value="{{ k }}" {{ 'selected' if (v or '') == k }}>{{ r }}</option>{% endfor %}</select>
+        {% elif c.tipo == 'doc' and cfg.cnpj_mapa %}
+        <div class="com-botao">
+          <input class="inp" id="f-{{ c.nome }}" name="{{ c.nome }}" value="{{ v }}" inputmode="text" data-mascara="doc" autocomplete="off"
+            data-cnpj='{{ cfg.cnpj_mapa|tojson }}' data-auto="{{ 'nome' }}" {{ 'autofocus' if not registro }}>
+          <button class="btn" type="button" data-buscar-cnpj title="Buscar dados pelo CNPJ">{{ ic('search','sm') }} Buscar</button>
+        </div>
+        <div class="ajuda cnpj-status">Digite o CNPJ para preencher os dados automaticamente.</div>
+        {% elif c.tipo == 'cep' %}
+        <input class="inp" id="f-{{ c.nome }}" name="{{ c.nome }}" value="{{ v }}" inputmode="numeric"
+          data-cep='{"endereco": "endereco", "complemento": "complemento", "bairro": "bairro", "cidade": "cidade", "uf": "uf", "cod_municipio": "cod_municipio"}'>
+        <div class="ajuda cep-status"></div>
+        {% elif c.tipo == 'textarea' %}
+        <textarea class="inp" id="f-{{ c.nome }}" name="{{ c.nome }}" rows="3">{{ v }}</textarea>
+        {% else %}
+        <input class="inp {{ 'num' if c.tipo in ('moeda','pct') }}" id="f-{{ c.nome }}" name="{{ c.nome }}" value="{{ v }}"
+          {% if c.tipo == 'email' %}type="email"{% elif c.tipo == 'tel' %}inputmode="tel" data-mascara="tel"{% elif c.tipo == 'doc' %}inputmode="numeric" data-mascara="doc"{% elif c.tipo in ('moeda','pct') %}inputmode="decimal" placeholder="0,00"{% endif %}
+          {{ 'required' if c.obrigatorio }} {{ 'autofocus' if loop.first and not registro and not cfg.cnpj_mapa }}>
+        {% endif %}
+        {% if c.ajuda %}<div class="ajuda">{{ c.ajuda }}</div>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    <div class="form-rodape">
+      <a class="btn fantasma" href="{{ url_for('cad.lista', ent=ent) }}">Voltar</a>
+      {% if not registro %}<button class="btn" type="submit" name="_depois" value="novo">Salvar e cadastrar outro</button>{% endif %}
+      {% if not bloqueado %}<button class="btn prim" type="submit">Salvar</button>{% endif %}
+    </div>
+    </fieldset>
+  </form>
+
+  {% if historico and ent == 'clientes' %}
+  <div>
+    <div class="card">
+      <div class="card-cab"><h2>Compras por empresa</h2></div>
+      <div class="card-corpo">
+        <ul class="lista-simples">
+          {% for h in historico.por_empresa %}
+          <li>{{ chip(h.sigla, h.cor) }}<span class="sutil" style="flex:1">{{ h.qtd }} venda{{ 's' if h.qtd != 1 }}{% if h.ultima %} · última {{ h.ultima|data }}{% endif %}</span><b class="num">{{ h.total|moeda }}</b></li>
+          {% endfor %}
+        </ul>
+        <p class="sutil" style="margin:10px 0 0">O cadastro é único, mas cada venda fica registrada na empresa que faturou.</p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-cab"><h2>Últimos orçamentos</h2></div>
+      <div class="card-corpo">
+        {% if historico.orcamentos %}
+        <ul class="lista-simples">
+          {% for o in historico.orcamentos %}
+          <li><a href="{{ url_for('orc.editar', id=o.id) }}" style="flex:1">nº {{ o.numero }}</a><span class="sutil">{{ o.criado_em|data }}</span><b class="num">{{ o.total|moeda }}</b></li>
+          {% endfor %}
+        </ul>
+        {% else %}<p class="sutil">Nenhum orçamento ainda.</p>{% endif %}
+      </div>
+    </div>
+  </div>
+  {% elif historico and ent == 'vendedores' %}
+  <div class="card"><div class="card-cab"><h2>Usuários vinculados</h2></div><div class="card-corpo">
+    {% if historico.usuarios %}<ul class="lista-simples">{% for u in historico.usuarios %}<li>{{ u.nome }} <span class="sutil">({{ u.login }})</span></li>{% endfor %}</ul>
+    {% else %}<p class="sutil">Nenhum usuário. Vincule em Configurações › Usuários para que os orçamentos desse usuário já saiam com este vendedor.</p>{% endif %}
+  </div></div>
+  {% endif %}
+</div>
+{% endblock %}

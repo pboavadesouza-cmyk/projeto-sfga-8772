@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block titulo %}Alterar senha{% endblock %}
+{% block conteudo %}
+<div class="cabecalho"><div><h1>Alterar minha senha</h1><p>{% if usuario.trocar_senha %}Por segurança, crie uma senha só sua antes de usar o sistema. {% endif %}Use pelo menos 8 caracteres, com letras e números.</p></div></div>
+<form class="card card-corpo" method="post" style="max-width:520px">
+  <input type="hidden" name="_csrf" value="{{ csrf }}">
+  <div class="campo" style="margin-bottom:14px"><label class="rot">Senha atual</label><input class="inp" type="password" name="atual" required autocomplete="current-password"></div>
+  <div class="campo" style="margin-bottom:14px"><label class="rot">Nova senha</label><input class="inp" type="password" name="nova" required minlength="8" autocomplete="new-password"></div>
+  <div class="campo"><label class="rot">Repita a nova senha</label><input class="inp" type="password" name="confirma" required minlength="8" autocomplete="new-password"></div>
+  <div class="form-rodape">{% if not usuario.trocar_senha %}<a class="btn fantasma" href="{{ url_for('painel.inicio') }}">Cancelar</a>{% endif %}<button class="btn prim" type="submit">Salvar nova senha</button></div>
+</form>
+{% endblock %}

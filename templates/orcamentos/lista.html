@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ic, chip, status_badge, paginacao, vazio %}
+{% block titulo %}Orçamentos{% endblock %}
+{% block conteudo %}
+<div class="cabecalho">
+  <div><h1>Orçamentos</h1><p>Todos os orçamentos, com produtos de qualquer empresa.</p></div>
+</div>
+<div class="grade g-4" style="margin-bottom:16px">
+  {% for k in ['aberto','aprovado','faturado','perdido'] %}{% set r = resumo.get(k) %}
+  <a class="card kpi" href="?{{ {'status': k, 'q': termo, 'de': de, 'ate': ate}|urlencode }}" style="text-decoration:none;color:inherit;{{ 'outline:2px solid var(--acento-2);' if status == k }}">
+    <div class="rot">{{ status_badge(k, STATUS) }}</div>
+    <div class="val" style="font-size:21px">{{ ((r.valor or 0) if r else 0)|moeda }}</div>
+    <div class="det">{{ r.qtd if r else 0 }} orçamento{{ 's' if not r or r.qtd != 1 }}</div>
+  </a>
+  {% endfor %}
+</div>
+<div class="card">
+  <form class="filtros" method="get">
+    <div class="busca">{{ ic('search','sm') }}<input class="inp" name="q" value="{{ termo }}" placeholder="Número ou cliente…"></div>
+    <select class="inp" name="status" onchange="this.form.submit()"><option value="">Todos os status</option>{% for k, s in STATUS.items() %}<option value="{{ k }}" {{ 'selected' if status == k }}>{{ s[0] }}</option>{% endfor %}</select>
+    <select class="inp" name="vendedor" onchange="this.form.submit()"><option value="">Todos os vendedores</option>{% for v in vendedores %}<option value="{{ v.id }}" {{ 'selected' if vendedor_id == v.id }}>{{ v.nome }}</option>{% endfor %}</select>
+    <input class="inp" type="date" name="de" value="{{ de }}" title="De" onchange="this.form.submit()">
+    <input class="inp" type="date" name="ate" value="{{ ate }}" title="Até" onchange="this.form.submit()">
+    {% if termo or status or vendedor_id or de or ate %}<a class="btn fantasma sm" href="{{ url_for('orc.lista') }}">Limpar</a>{% endif %}
+  </form>
+  {% if linhas %}
+  <div class="tabela-env"><table class="tab">
+    <thead><tr><th>Nº</th><th>Cliente</th><th>Empresas</th><th>Vendedor</th><th>Status</th><th>Data</th><th class="direita">Total</th></tr></thead>
+    <tbody>
+    {% for o in linhas %}
+    <tr class="clicavel" data-href="{{ url_for('orc.editar', id=o.id) }}">
+      <td class="tit num">{{ o.numero }}</td>
+      <td>{{ o.cliente or '—' }}</td>
+      <td><div style="display:flex;gap:4px;flex-wrap:wrap">{% for s in (o.siglas or '').split(',') if s %}{{ chip(s, cores.get(s, '#6366f1')) }}{% endfor %}</div></td>
+      <td class="muted">{{ o.vendedor or '—' }}</td>
+      <td>{{ status_badge(o.status, STATUS) }}</td>
+      <td class="muted nowrap">{{ o.criado_em|data }}</td>
+      <td class="direita num nowrap"><b>{{ o.total|moeda }}</b></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {{ paginacao(pagina, paginas, total, 'orçamentos') }}
+  {% else %}
+  {{ vazio('doc', 'Nenhum orçamento encontrado', 'Crie um novo orçamento ou ajuste os filtros.') }}
+  {% endif %}
+</div>
+{% endblock %}
